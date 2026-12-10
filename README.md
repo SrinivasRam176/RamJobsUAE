@@ -1,5 +1,7 @@
 # RamJobsUAE
 
+[Phase 2 phone setup and Microsoft connection](docs/phase2.md) · [Supabase storage and migration](docs/supabase.md)
+
 A private, phone-friendly UAE job finder and application tracker. Upload a PDF or DOCX CV or paste text, fetch current employer listings, filter them, and review how your CV matches. Open the original employer listing to apply yourself and record the result in your tracker.
 
 ## Deploy from your phone
@@ -34,17 +36,17 @@ A private, phone-friendly UAE job finder and application tracker. Upload a PDF o
 
 ## Listings, filters, and match scores
 
-- Built-in sources are Careem via Greenhouse, Binance via Lever, and Accor via the SmartRecruiters company Posting API. Discoveries are public GET requests. Use **Check another public employer board** with a company’s published board slug, or save an original listing URL manually. Result counts vary by employer and availability.
+- Default sources are Careem via Greenhouse, Binance via Lever, and Accor via the SmartRecruiters company Posting API. The Phase 2 employer registry exposes additional verified feeds. Discoveries are public GET requests. Use **Check another public employer board** with a company’s published board slug, or save an original listing URL manually. Result counts vary by employer and availability.
 - Salary and experience filters use phrases in the employer’s description. The salary filter compares your minimum with the upper stated AED amount when the listing specifies a monthly or annual period. Yearly figures are divided by 12. Enable or disable unstated results in the filter panel. Overseas eligibility shows the original phrase when the app detects a restriction or invitation. Read the employer’s terms before applying.
 - A maximum of 55 points comes from title overlap with the target role, or your CV if the role is blank. A maximum of 45 points comes from CV overlap with the job description. Each component uses unique normalized keywords. The visible breakdown lists matched terms and other terms to review. A score measures textual overlap.
 - Canonical URLs remove common referral parameters and recognize common ATS URL variants. Refreshes preserve your notes and status. Postings with unrelated URLs can still represent the same vacancy. Tracker entries remain available when a posting closes. Use the original listing to check availability.
-- Scanned PDFs need copied text or a text-exported PDF. Upload limits are 5 MB per document and 25 pages for PDFs. CV data stays in the Streamlit session, is sent to the app server over HTTPS, and is excluded from SQLite and Actions.
+- Scanned PDFs need copied text or a text-exported PDF. Upload limits are 5 MB per document and 25 pages for PDFs. Uploaded CV files and extracted master text stay in the app session. An approved application draft can contain CV excerpts in its email text. The Gemini workflow shares only fixed skill labels and anonymous evidence indices after consent.
 
 [Greenhouse Job Board API](https://developers.greenhouse.io/job-board.html) · [Lever Postings API](https://github.com/lever/postings-api) · [SmartRecruiters Posting API](https://developers.smartrecruiters.com/reference/posting-api)
 
 ## Storage, cost, and scheduled discovery
 
-The dashboard uses SQLite at the original `~/.uae-job-agent/jobs.db` path by default. An existing local database upgrades when first opened. Community Cloud can recreate its filesystem during redeploys or restarts. Export CSV frequently. The CSV is for backup/reference and there is no bulk restore screen in Phase 1. Treat CSV downloads as private. The [Supabase preparation](docs/supabase.md) includes SQL and a future migration procedure.
+Without a configured Supabase workspace, the dashboard uses SQLite at the original `~/.uae-job-agent/jobs.db` path by default. An existing local database upgrades when first opened. Community Cloud can recreate its filesystem during redeploys or restarts. Export CSV frequently. Use the private workspace JSON in **Settings** for merge restore, and keep CSV for tracker reference. Treat both downloads as private. The [Supabase setup guide](docs/supabase.md) covers durable storage, migration and backup.
 
 GitHub Actions tests run on relevant pull requests and on demand. The discovery workflow is available via **Actions → UAE job discovery → Run workflow** after merge. To enable the Monday 05:23 UTC schedule, add repository variable `ENABLE_SCHEDULED_DISCOVERY` with value `true` under **Settings → Secrets and variables → Actions → Variables**. Scheduled workflows on GitHub run from the default branch and can be delayed. Download the seven-day `uae-jobs` artifact from the run page. It contains public listings and source outcomes. Scheduled snapshots are separate from the private dashboard tracker. Use the app’s refresh button for the latest in-app view.
 

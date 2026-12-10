@@ -298,6 +298,21 @@ class MicrosoftAndDiscoveryTests(unittest.TestCase):
         self.assertEqual(len(records), 1)
         self.assertIn("Dubai", records[0]["location"])
 
+    def test_directory_covers_manual_sources_without_enabling_unverified_feeds(self):
+        from urllib.parse import urlsplit
+        registry = employers()
+        enabled = verified_sources()
+        for employer in registry:
+            url = employer.get("careers_url") or employer.get("website_url")
+            self.assertIsNotNone(url, employer["employer"])
+            self.assertEqual(urlsplit(url).scheme, "https")
+            if employer["state"] != "validated":
+                self.assertNotIn(employer["employer"], {source[2] for source in enabled.values()})
+        for expected in ("AECOM · SmartRecruiters", "Airalo · Lever", "Crypto.com · Lever",
+                         "Ghobash Group · SmartRecruiters", "MongoDB · Greenhouse"):
+            self.assertIn(expected, enabled)
+        self.assertIn("Emirates", {row["employer"] for row in registry if row.get("careers_url")})
+
     def test_snapshot_defaults_to_all_verified_feeds(self):
         from discovery import main
 

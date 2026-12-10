@@ -39,8 +39,11 @@ export function Jobs({hasCv, revision, refresh, openJob, tailor, sources, notify
       <div className="button-row">
         <LinkButton url="https://www.linkedin.com/jobs/search/?location=United%20Arab%20Emirates">Browse LinkedIn UAE</LinkButton>
         <LinkButton url="https://www.naukrigulf.com/jobs-in-uae">Browse Naukrigulf UAE</LinkButton>
+        <LinkButton url="https://www.bayt.com/en/uae/jobs/">Browse Bayt UAE</LinkButton>
+        <LinkButton url="https://ae.indeed.com/">Browse Indeed UAE</LinkButton>
+        <LinkButton url="https://www.gulftalent.com/uae/jobs">Browse GulfTalent UAE</LinkButton>
       </div>
-      <p className="muted caption">Copy a vacancy link from either portal and save it with Add vacancy.</p>
+      <p className="muted caption">Copy a vacancy link from a portal and save it with Add vacancy.</p>
     </section>
     <section className="panel search-panel" aria-label="Job filters" style={{marginTop:12}}>
       <div className="search-box"><Search size={21}/><input value={search} onChange={e=>setSearch(e.target.value)}
@@ -62,7 +65,7 @@ export function Jobs({hasCv, revision, refresh, openJob, tailor, sources, notify
           <option value="">Any industry</option>{(data?.filters.industry || (filters.industry ? [filters.industry] : [])).map(v=><option key={v}>{v}</option>)}
         </Select></Field>
         <Field label="Source"><Select value={filters.source || ''} onChange={e=>update('source',e.target.value)}>
-          <option value="">Any source</option>{['Greenhouse','Lever','SmartRecruiters','Workable','Ashby','LinkedIn','Naukrigulf','Manual'].map(v=><option key={v}>{v}</option>)}
+          <option value="">Any source</option>{['Greenhouse','Lever','SmartRecruiters','Workable','Ashby','LinkedIn','Naukrigulf','Bayt','Indeed','GulfTalent','Manual'].map(v=><option key={v}>{v}</option>)}
         </Select></Field>
         <Field label="Overseas eligibility"><Select value={filters.eligibility || ''} onChange={e=>update('eligibility',e.target.value)}>
           <option value="">Any eligibility</option>{['Explicitly open','Restricted','Unstated'].map(v=><option key={v}>{v}</option>)}
@@ -102,7 +105,7 @@ export function Jobs({hasCv, revision, refresh, openJob, tailor, sources, notify
         catch(error){notify((error as Error).message,'error');}
       }}>
         <Field label="Original vacancy URL"><input name="url" required type="url" placeholder="https://"/></Field>
-        <p className="muted caption">LinkedIn and Naukrigulf links are labeled automatically.</p>
+        <p className="muted caption">Supported portal links are labeled automatically.</p>
         <div className="form-grid"><Field label="Job title"><input name="title" maxLength={250} required/></Field>
           <Field label="Employer"><input name="company" maxLength={150}/></Field></div>
         <Field label="Location"><input name="location" maxLength={150}/></Field>
@@ -164,10 +167,15 @@ export function SourceDialog({close,refresh,notify}: {close:()=>void; refresh:()
     </form>}
     <details className="well"><summary>Browse the employer registry</summary>
       <div className="stack"><Field label="Search employers or sectors"><input value={registrySearch} onChange={e=>setRegistrySearch(e.target.value)}/></Field>
-      <p className="muted caption">{registryEntries.length} employer records</p>
+      <p className="muted caption">{registryEntries.length} employer records. Open the employer site to browse vacancies manually.</p>
       <div className="registry-list">{registryEntries.map(item=><div className="source-row" key={item.employer}>
-        <CompanyMark company={item.employer} size="small"/><span><strong>{item.employer}</strong><small>{item.sector}</small></span>
-        <Pill color={item.state==='validated'?'green':'slate'}>{item.state==='validated'?'Verified UAE feed':item.state==='blocked'?'Access denied':item.state==='no_uae_verified'?'UAE feed unverified':'Research pending'}</Pill>
+        <CompanyMark company={item.employer} size="small"/><span><strong>{item.employer}</strong><small>{item.sector}{item.link_check==='unconfirmed'?' · Access unconfirmed':''}</small></span>
+        <Pill color={item.state==='validated'?'green':'slate'}>{item.state==='validated'?'Verified UAE feed':'Manual discovery'}</Pill>
+        <div className="registry-link">
+          {item.careers_url ? <LinkButton url={item.careers_url}>Careers</LinkButton>
+            : item.website_url ? <LinkButton url={item.website_url}>Employer site</LinkButton>
+            : <span className="muted caption">Link pending review</span>}
+        </div>
       </div>)}</div></div>
     </details>
   </Modal>;

@@ -176,6 +176,9 @@ class ApiTests(unittest.TestCase):
         urls = {
             "LinkedIn": "https://www.linkedin.com/jobs/view/123/",
             "Naukrigulf": "https://www.naukrigulf.com/example-job-jid-123",
+            "Bayt": "https://www.bayt.com/en/uae/jobs/example-123/",
+            "Indeed": "https://ae.indeed.com/viewjob?jk=123",
+            "GulfTalent": "https://www.gulftalent.com/uae/jobs/example-123",
         }
         with patch("web_api.collect") as collect:
             for label, url in urls.items():

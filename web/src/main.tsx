@@ -141,7 +141,7 @@ function App() {
       <main id="workspace-content">
         {page==='home'&&<Home session={session} data={currentDashboard} error={dashboard.error} retry={refresh}
           jobs={()=>change('jobs')} studio={()=>openStudio()} tracker={()=>change('apply')} openJob={setSelected} refresh={()=>setSources(true)}/>}
-        {page==='jobs'&&<Jobs hasCv={!!session.cv||!!session.roles} revision={revision} refresh={refresh} openJob={setSelected}
+        {page==='jobs'&&<Jobs hasCv={!!session.cv||!!session.roles} targetRole={session.roles} joobleEnabled={session.jooble} revision={revision} refresh={refresh} openJob={setSelected}
           tailor={openStudio} sources={()=>setSources(true)} notify={notify}/>}
         {page==='studio'&&<Studio session={session} selected={seedStudio} revision={revision} refresh={refresh} notify={notify} review={()=>openReview()}/>}
         {page==='apply'&&<Applications key={seedReview?.key||initialApply} session={session} seed={seedReview}

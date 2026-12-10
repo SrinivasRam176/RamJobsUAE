@@ -172,6 +172,21 @@ class ApiTests(unittest.TestCase):
         self.assertGreater(result["items"][0]["match"]["score"], 0)
         self.assertEqual(self.client.get("/api/dashboard").json()["stats"]["eligible"], 1)
 
+    def test_jooble_import_is_opt_in_and_persists_matching_jobs(self):
+        body = {"keywords": "Senior DevOps Engineer", "location": "Dubai"}
+        self.assertEqual(self.client.post("/api/discover/jooble", json=body).status_code, 400)
+        key = "synthetic-jooble-key"
+        config = Configuration(local_only=True, jooble_key=key)
+        with TestClient(create_app(config, self.store, CloudTracker(self.store)),
+                        base_url=ORIGIN, client=("127.0.0.1", 51000), headers={"Origin": ORIGIN}) as enabled:
+            self.assertTrue(enabled.get("/api/session").json()["jooble"])
+            self.assertNotIn(key, enabled.get("/api/session").text)
+            with patch("web_api.jooble_search", return_value=[{**JOB, "source": "Jooble"}]) as search:
+                response = enabled.post("/api/discover/jooble", json=body)
+                self.assertEqual(response.json(), {"results": 1, "source": "Jooble", "added": 1, "existing": 0})
+                search.assert_called_once_with(key, "Senior DevOps Engineer", "Dubai")
+                self.assertEqual(enabled.get("/api/jobs", params={"source": "Jooble"}).json()["total"], 1)
+
     def test_manual_portal_jobs_are_labeled_and_filterable_without_external_fetch(self):
         urls = {
             "LinkedIn": "https://www.linkedin.com/jobs/view/123/",

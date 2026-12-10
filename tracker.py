@@ -16,6 +16,10 @@ PORTAL_SOURCES = {
     "bayt.com": "Bayt",
     "indeed.com": "Indeed",
     "gulftalent.com": "GulfTalent",
+    "jooble.org": "Jooble",
+    "dubizzle.com": "dubizzle",
+    "founditgulf.com": "foundit Gulf",
+    "dubaicareers.ae": "Dubai Careers",
 }
 JOB_FIELDS = ("url", "title", "company", "location", "description", "source")
 

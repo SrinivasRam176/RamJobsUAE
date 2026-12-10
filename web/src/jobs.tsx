@@ -1,15 +1,20 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { BriefcaseBusiness, CircleMinus, ExternalLink, Globe2, ListFilter, Plus, RefreshCw, Search, Sparkles, Star } from 'lucide-react';
 import { api, submit } from './lib';
+import { portalSearchLinks, UAE_LOCATIONS } from './portal-search';
 import { refreshFeeds, summarizeRefresh, type RefreshRequest } from './feed-refresh';
 import type { Job, JobResults, Registry } from './types';
 import { useApi } from './use-api';
 import { Button, CompanyMark, Empty, ErrorState, Field, IconButton, LinkButton, Loading, Location, MatchPill, Modal,
   PageHeading, Pagination, Pill, Select, Timeline, type Toast } from './ui';
 
-export function Jobs({hasCv, revision, refresh, openJob, tailor, sources, notify}:
-  {hasCv:boolean; revision:number; refresh:()=>void; openJob:(job:Job)=>void; tailor:(job:Job)=>void; sources:()=>void; notify:Toast}) {
+export function Jobs({hasCv, targetRole, joobleEnabled, revision, refresh, openJob, tailor, sources, notify}:
+  {hasCv:boolean; targetRole:string; joobleEnabled:boolean; revision:number; refresh:()=>void; openJob:(job:Job)=>void; tailor:(job:Job)=>void; sources:()=>void; notify:Toast}) {
   const [search, setSearch] = useState('');
+  const [roleOverride, setRoleOverride] = useState<string | null>(null);
+  const [portalLocation, setPortalLocation] = useState(UAE_LOCATIONS[0]);
+  const [searchingPortal, setSearchingPortal] = useState(false);
+  const portalRole = roleOverride ?? targetRole.slice(0, 100);
   const [q, setQ] = useState('');
   const [filters, setFilters] = useState<Record<string,string>>({});
   const [page,setPage] = useState(1);
@@ -36,14 +41,34 @@ export function Jobs({hasCv, revision, refresh, openJob, tailor, sources, notify
       action={<div className="button-row"><Button icon={Plus} onClick={()=>setManual(true)}>Add vacancy</Button>
         <Button variant="primary" icon={RefreshCw} onClick={sources}>Refresh sources</Button></div>}/>
     <section className="panel search-panel" aria-label="External job boards">
+      <form className="form-grid" onSubmit={async event=>{
+        event.preventDefault();
+        if (searchingPortal || !joobleEnabled || !portalRole.trim()) return;
+        setSearchingPortal(true);
+        try {
+          const result = await submit<{results:number;added:number;existing:number}>(
+            '/api/discover/jooble',{keywords:portalRole,location:portalLocation});
+          if (result.results) {
+            setMore(true); setFilters({source:'Jooble'}); setSearch(''); setQ(''); setPage(1); refresh();
+            notify(`${result.added} Jooble vacancies added · ${result.existing} refreshed`);
+          } else {
+            notify('Jooble returned no UAE vacancies for this search. Try a related title or a broader location.');
+          }
+        } catch(error) {notify((error as Error).message,'error');}
+        finally {setSearchingPortal(false);}
+      }}>
+        <Field label="Role keywords for job boards"><input value={portalRole} maxLength={100}
+          onChange={e=>setRoleOverride(e.target.value)} placeholder="Enter a job title"/></Field>
+        <Field label="Job board location"><Select value={portalLocation} onChange={e=>setPortalLocation(e.target.value)}>
+          {UAE_LOCATIONS.map(location=><option key={location}>{location}</option>)}
+        </Select></Field>
+        {joobleEnabled && <div className="button-row"><Button type="submit" variant="primary" icon={Search}
+          disabled={searchingPortal || !portalRole.trim()}>{searchingPortal?'Searching Jooble…':'Import matching jobs from Jooble'}</Button></div>}
+      </form>
       <div className="button-row">
-        <LinkButton url="https://www.linkedin.com/jobs/search/?location=United%20Arab%20Emirates">Browse LinkedIn UAE</LinkButton>
-        <LinkButton url="https://www.naukrigulf.com/jobs-in-uae">Browse Naukrigulf UAE</LinkButton>
-        <LinkButton url="https://www.bayt.com/en/uae/jobs/">Browse Bayt UAE</LinkButton>
-        <LinkButton url="https://ae.indeed.com/">Browse Indeed UAE</LinkButton>
-        <LinkButton url="https://www.gulftalent.com/uae/jobs">Browse GulfTalent UAE</LinkButton>
+        {portalSearchLinks(portalRole,portalLocation).map(({name,url})=><LinkButton key={name} url={url}>Browse {name}</LinkButton>)}
       </div>
-      <p className="muted caption">Copy a vacancy link from a portal and save it with Add vacancy.</p>
+      <p className="muted caption">Open a board to search, then copy an individual vacancy into Add vacancy. Boards with city support use your selected location.</p>
     </section>
     <section className="panel search-panel" aria-label="Job filters" style={{marginTop:12}}>
       <div className="search-box"><Search size={21}/><input value={search} onChange={e=>setSearch(e.target.value)}
@@ -65,7 +90,7 @@ export function Jobs({hasCv, revision, refresh, openJob, tailor, sources, notify
           <option value="">Any industry</option>{(data?.filters.industry || (filters.industry ? [filters.industry] : [])).map(v=><option key={v}>{v}</option>)}
         </Select></Field>
         <Field label="Source"><Select value={filters.source || ''} onChange={e=>update('source',e.target.value)}>
-          <option value="">Any source</option>{['Greenhouse','Lever','SmartRecruiters','Workable','Ashby','LinkedIn','Naukrigulf','Bayt','Indeed','GulfTalent','Manual'].map(v=><option key={v}>{v}</option>)}
+          <option value="">Any source</option>{['Greenhouse','Lever','SmartRecruiters','Workable','Ashby','LinkedIn','Naukrigulf','Bayt','Indeed','GulfTalent','Jooble','dubizzle','foundit Gulf','Dubai Careers','Manual'].map(v=><option key={v}>{v}</option>)}
         </Select></Field>
         <Field label="Overseas eligibility"><Select value={filters.eligibility || ''} onChange={e=>update('eligibility',e.target.value)}>
           <option value="">Any eligibility</option>{['Explicitly open','Restricted','Unstated'].map(v=><option key={v}>{v}</option>)}

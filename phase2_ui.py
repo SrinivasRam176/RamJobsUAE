@@ -74,7 +74,7 @@ def studio(store, state, records, cv, roles):
         with st.spinner("Selecting CV evidence…"):
             for url in selections:
                 vacancy = choices[url]
-                candidates, _ = evidence(cv, vacancy["description"] or "")
+                candidates, _ = evidence(cv, vacancy["description"] or "", job_title=vacancy["title"])
                 permitted = consent and bool(key) and bool(candidates) and reserve_ai(store)
                 result = tailor(cv, vacancy, consent=permitted, api_key=key, model=model)
                 if permitted:

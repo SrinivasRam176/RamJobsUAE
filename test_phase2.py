@@ -98,6 +98,16 @@ class ResumeTests(unittest.TestCase):
         self.assertIn("responseSchema", requests[0]["generationConfig"])
         self.assertNotIn("private.cv@example.com", json.dumps(requests))
 
+    def test_tailoring_uses_the_selected_job_title_when_description_is_missing(self):
+        finance = "Prepared financial reporting for month-end reviews."
+        supply_chain = "Managed inventory and procurement across regional warehouses."
+        cv = f"{finance}\n{supply_chain}"
+        finance_result = tailor(cv, {"title": "Financial Reporting Analyst", "description": ""})
+        inventory_result = tailor(cv, {"title": "Inventory and Procurement Specialist", "description": ""})
+        self.assertEqual(finance_result["summary"][0], finance)
+        self.assertEqual(inventory_result["summary"][0], supply_chain)
+        self.assertTrue(all(line in cv.splitlines() for line in inventory_result["bullets"]))
+
     def test_consent_and_quota_fallback(self):
         error = ValueError()
         error.code = 429

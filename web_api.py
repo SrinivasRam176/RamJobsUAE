@@ -757,7 +757,7 @@ def create_app(config=None, store=None, backend=None):
             if any(explain_match(current.cv, current.roles, job)["score"] < threshold for job in vacancies):
                 raise ApplicationError("A vacancy is below the current match threshold. Adjust it in Profile.")
             for job in vacancies:
-                candidates, _ = evidence(current.cv, job.get("description") or "")
+                candidates, _ = evidence(current.cv, job.get("description") or "", job_title=job["title"])
                 allowed = bool(payload.consent and config.gemini_key and candidates and reserve_ai(data))
                 result = tailor(current.cv, job, consent=allowed, api_key=config.gemini_key, model=config.gemini_model)
                 if allowed:

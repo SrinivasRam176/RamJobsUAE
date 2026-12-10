@@ -45,7 +45,7 @@ def skill_labels(text):
     return [label for label, pattern in SKILL_PATTERNS.items() if pattern.search(text)]
 
 
-def evidence(cv_text, job_description):
+def evidence(cv_text, job_description, *, job_title=""):
     candidates = {}
     for index, raw in enumerate(cv_text.splitlines()):
         line = raw.strip().lstrip("•*- ").strip()
@@ -56,7 +56,7 @@ def evidence(cv_text, job_description):
             candidates[index] = (line, labels)
         if len(candidates) >= 150:
             break
-    return candidates, skill_labels(job_description)
+    return candidates, skill_labels(f"{job_title}\n{job_description}")
 
 
 def choose_locally(candidates, target):
@@ -99,7 +99,7 @@ def choose_with_gemini(api_key, model, candidates, target):
 def tailor(cv_text, job, *, consent=False, api_key="", model=DEFAULT_MODEL, chooser=choose_with_gemini):
     if not cv_text.strip():
         raise ValueError("Provide a master CV first.")
-    candidates, target = evidence(cv_text, job["description"] or "")
+    candidates, target = evidence(cv_text, job.get("description") or "", job_title=job.get("title") or "")
     method = "Local evidence selection"
     attempted = bool(consent and api_key and candidates)
     outcome = "not_requested"

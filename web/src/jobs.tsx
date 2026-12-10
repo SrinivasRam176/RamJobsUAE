@@ -58,7 +58,7 @@ export function Jobs({hasCv, targetRole, joobleEnabled, revision, refresh, openJ
         finally {setSearchingPortal(false);}
       }}>
         <Field label="Role keywords for job boards"><input value={portalRole} maxLength={100}
-          onChange={e=>setRoleOverride(e.target.value)} placeholder="Senior DevOps Engineer"/></Field>
+          onChange={e=>setRoleOverride(e.target.value)} placeholder="Enter a job title"/></Field>
         <Field label="Job board location"><Select value={portalLocation} onChange={e=>setPortalLocation(e.target.value)}>
           {UAE_LOCATIONS.map(location=><option key={location}>{location}</option>)}
         </Select></Field>

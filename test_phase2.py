@@ -298,6 +298,18 @@ class MicrosoftAndDiscoveryTests(unittest.TestCase):
         self.assertEqual(len(records), 1)
         self.assertIn("Dubai", records[0]["location"])
 
+    def test_snapshot_defaults_to_all_verified_feeds(self):
+        from discovery import main
+
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "snapshot.json"
+            with patch("sys.argv", ["discovery", "--output", str(output)]), \
+                    patch("discovery.collect", return_value=([], [{"company": "Example"}])) as collect, \
+                    patch("builtins.print"):
+                self.assertEqual(main(), 0)
+            self.assertEqual(list(collect.call_args.args[0]), list(verified_sources().values()))
+            self.assertTrue(output.exists())
+
     def test_workable_public_payload_uses_only_public_locations(self):
         with patch("engine.fetch", return_value={"jobs": [{
             "url": "https://apply.workable.com/j/test", "title": "Engineer", "description": "<p>SQL</p>",

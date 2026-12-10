@@ -239,5 +239,9 @@ class ApiTests(unittest.TestCase):
         with patch("web_api.collect",return_value=([JOB],reports)):
             self.client.post("/api/discover",json={"feeds":["Careem · Greenhouse"]}).raise_for_status()
         overview=self.client.get("/api/dashboard").json()
-        self.assertEqual(overview["sources"][0]["selected"],1)
+        sources = {f"{source['company']} · {source['provider']}": source for source in overview["sources"]}
+        registry = self.client.get("/api/sources").json()["feeds"]
+        self.assertEqual(set(sources), set(registry))
+        self.assertEqual(sources["Careem · Greenhouse"]["selected"], 1)
+        self.assertNotIn("date", sources["Binance · Lever"])
         self.assertEqual(overview["days"][-1]["discovery"],1)

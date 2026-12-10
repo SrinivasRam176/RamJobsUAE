@@ -126,6 +126,8 @@ def exercise(browser, server, screenshots):
         check_width(page)
         if screenshots and width in (390, 1440):
             page.screenshot(path=str(screenshots / f"overview-{width}.png"), full_page=True)
+        if width == 390:
+            verify_all_feeds(page, server)
         page.get_by_role("button", name="Explore jobs").click()
         expect(page.get_by_role("heading", name="Discover jobs")).to_be_visible()
         page.wait_for_selector(".job-card")
@@ -183,6 +185,31 @@ def exercise(browser, server, screenshots):
         print(f"{width}px: overview, job filtering, Studio, tracker, layout and dark mode passed.")
         context.close()
 
+
+
+def verify_all_feeds(page, server):
+    registry = page.request.get(server + "/api/sources").json()["feeds"]
+    batches = []
+
+    def public_refresh(route):
+        feeds = route.request.post_data_json["feeds"]
+        batches.append(feeds)
+        reports = []
+        for feed in feeds:
+            company, provider = feed.rsplit(" · ", 1)
+            reports.append({"company": company, "provider": provider, "selected": 1})
+        route.fulfill(json={"added":len(feeds),"existing":0,"reports":reports})
+
+    page.route("**/api/discover", public_refresh)
+    page.get_by_role("button", name=f"Show all {len(registry)} feeds").click()
+    expect(page.locator(".source-panel .source-row")).to_have_count(len(registry))
+    page.get_by_role("button", name="Manage sources").click()
+    page.get_by_role("button", name=f"Refresh all verified feeds ({len(registry)})").click()
+    expect(page.get_by_text(f"{len(registry)} added · 0 refreshed", exact=True)).to_be_visible()
+    assert all(1 <= len(batch) <= 3 for batch in batches)
+    assert [feed for batch in batches for feed in batch] == registry
+    page.get_by_role("button", name="Close dialog").click()
+    page.unroute("**/api/discover", public_refresh)
 
 def check_width(page):
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Horizontal page overflow"

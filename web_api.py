@@ -268,6 +268,17 @@ def ui_state(state):
     return state.setdefault("web", {"jobs": {}, "sources": {}, "activity": []})
 
 
+def source_health(saved):
+    """Include unchecked verified sources and keep results from custom boards."""
+    results = {
+        f"{company}|{provider}": {"company": company, "provider": provider}
+        for provider, _, company in verified_sources().values()
+    }
+    for source in saved.values():
+        results[f"{source['company']}|{source['provider']}"] = source
+    return list(results.values())
+
+
 def add_activity(state, title, count=1):
     entries = ui_state(state)["activity"]
     entries.append({"title": title, "count": count, "date": utcnow().isoformat()})
@@ -561,7 +572,7 @@ def create_app(config=None, store=None, backend=None):
                      "applications": usage.get(day.isoformat(), {}).get("send_attempts", 0)}
                     for day in days
                 ],
-                "activity": list(reversed(activity[-12:])), "sources": list(ui.get("sources", {}).values()),
+                "activity": list(reversed(activity[-12:])), "sources": source_health(ui.get("sources", {})),
                 "settings": state["settings"], "usage": usage.get(today.isoformat(), {}), "durable": data.durable,
             }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { BriefcaseBusiness, CircleMinus, ExternalLink, Globe2, ListFilter, Plus, RefreshCw, Search, Sparkles, Star } from 'lucide-react';
 import { api, submit } from './lib';
+import { refreshFeeds, summarizeRefresh, type RefreshRequest } from './feed-refresh';
 import type { Job, JobResults, Registry } from './types';
 import { useApi } from './use-api';
 import { Button, CompanyMark, Empty, ErrorState, Field, IconButton, LinkButton, Loading, Location, MatchPill, Modal,
@@ -106,31 +107,42 @@ export function Jobs({hasCv, revision, refresh, openJob, tailor, sources, notify
 
 export function SourceDialog({close,refresh,notify}: {close:()=>void; refresh:()=>void;notify:Toast}) {
   const response = useApi<Registry>('/api/sources');
-  const [selection,setSelection] = useState(['Careem · Greenhouse','Binance · Lever','Accor · SmartRecruiters']);
+  const [selection,setSelection] = useState<string[]>([]);
   const [busy,setBusy] = useState(false);
+  const [progress,setProgress] = useState('');
   const [advanced,setAdvanced] = useState(false);
   const [report,setReport] = useState<string[]>([]);
   const [registrySearch,setRegistrySearch] = useState('');
+  const feeds=response.data?.feeds || [];
   const registryEntries=response.data?.employers.filter(item=>`${item.employer} ${item.sector}`.toLowerCase().includes(registrySearch.trim().toLowerCase())) || [];
-  async function load(body:object) {
-    setBusy(true); setReport([]);
+  const send:RefreshRequest = body=>submit('/api/discover',body);
+  async function load(input:string[]|object) {
+    setBusy(true); setReport([]); setProgress('Starting refresh…');
     try {
-      const result = await submit<{added:number;existing:number;reports:{company:string;error?:string;selected?:number}[]}>('/api/discover',body);
-      setReport(result.reports.map(v=>v.error?`${v.company}: ${v.error}`:`${v.company}: ${v.selected} matching vacancies`));
-      refresh(); notify(`${result.added} added · ${result.existing} refreshed`);
+      const result = Array.isArray(input)
+        ? await refreshFeeds(input,send,(checked,total)=>setProgress(`${checked} of ${total} feeds processed…`))
+        : summarizeRefresh(await send(input));
+      setReport(result.notes);
+      refresh();
+      const failures = result.failures ? ` · ${result.failures} failed` : '';
+      notify(`${result.added} added · ${result.existing} refreshed${failures}`, result.failures?'error':'success');
     } catch(error){notify((error as Error).message,'error');}
-    finally {setBusy(false);}
+    finally {setBusy(false);setProgress('');}
   }
   return <Modal title="Recruitment sources" close={close}>
     <p className="muted">{response.data ? `${response.data.employers.length} employers in the registry · ${response.data.feeds.length} verified feeds` : 'Choose verified public employer boards.'}</p>
     {response.error ? <ErrorState message={response.error}/> : !response.data ? <Loading cards={1}/> :
       <div className="feed-picker">{response.data.feeds.map(name=><label key={name} className="check-row">
-        <input type="checkbox" checked={selection.includes(name)} disabled={selection.length>=3&&!selection.includes(name)}
+        <input type="checkbox" checked={selection.includes(name)} disabled={busy}
           onChange={e=>setSelection(items=>e.target.checked?[...items,name]:items.filter(x=>x!==name))}/><Globe2 size={16}/>{name}
       </label>)}</div>}
-    <div className="button-row"><Button variant="primary" icon={RefreshCw} disabled={busy || !response.data || !selection.length}
-      onClick={()=>load({feeds:selection})}>{busy?'Refreshing…':'Refresh selected feeds'}</Button>
-      <Button variant="ghost" aria-expanded={advanced} onClick={()=>setAdvanced(!advanced)}>Custom public board</Button></div>
+    <div className="button-row">
+      <Button variant="primary" icon={RefreshCw} disabled={busy || !feeds.length} onClick={()=>load(feeds)}>
+        Refresh all verified feeds{feeds.length ? ` (${feeds.length})` : ''}</Button>
+      <Button disabled={busy || !selection.length} onClick={()=>load(selection)}>Refresh selected feeds</Button>
+      <Button variant="ghost" aria-expanded={advanced} onClick={()=>setAdvanced(!advanced)}>Custom public board</Button>
+    </div>
+    {progress && <p className="muted" role="status">{progress}</p>}
     {report.length>0 && <ul className="result-notes">{report.map(note=><li key={note}>{note}</li>)}</ul>}
     {advanced && <form className="stack inset" onSubmit={(e:FormEvent<HTMLFormElement>)=>{
       e.preventDefault(); const fields=new FormData(e.currentTarget);

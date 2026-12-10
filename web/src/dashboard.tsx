@@ -1,6 +1,6 @@
 import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, CalendarDays, ChartNoAxesColumnIncreasing,
   CheckCircle2, CircleDot, ClipboardCheck, FileText, Globe2, Search, Sparkles, Target } from 'lucide-react';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { Dashboard, Job, Session, Source } from './types';
 import { formatDate, outcome } from './lib';
 import { Button, CompanyMark, Empty, ErrorState, JobRow, Loading, Pill, SectionHeading } from './ui';
@@ -8,17 +8,21 @@ import { Button, CompanyMark, Empty, ErrorState, JobRow, Loading, Pill, SectionH
 const ActivityChart = lazy(() => import('./activity-chart'));
 
 function SourceHealth({sources, checked}: {sources: Source[]; checked: () => void}) {
-  const view = sources.length ? sources.slice(0, 4) : [
-    {company:'Careem',provider:'Greenhouse'}, {company:'Binance',provider:'Lever'}, {company:'Accor',provider:'SmartRecruiters'},
-  ];
+  const [expanded,setExpanded] = useState(false);
+  const view = expanded ? sources : sources.slice(0, 4);
+  const checkedCount = sources.filter(source => source.date).length;
   return <section className="panel source-panel">
-    <SectionHeading title="Source health" subtitle="Public recruitment feeds" action={<span className="section-icon"><Globe2 size={18}/></span>}/>
+    <SectionHeading title="Source health" subtitle={`${checkedCount} of ${sources.length} feeds checked`} action={<span className="section-icon"><Globe2 size={18}/></span>}/>
     <div className="source-list">{view.map(source => <div className="source-row" key={`${source.company}-${source.provider}`}>
       <CompanyMark company={source.company} size="small"/><span><strong>{source.company}</strong><small>{source.provider}</small></span>
       {source.date ? <Pill color={source.error ? 'amber' : 'green'}><i className="status-dot"/>{source.error ? 'Check failed' : 'Healthy'}</Pill>
         : <Pill><i className="status-dot"/>Unchecked</Pill>}
     </div>)}</div>
-    <Button variant="ghost" onClick={checked}>Manage sources <ArrowRight size={15}/></Button>
+    <div className="button-row">
+      {sources.length > 4 && <Button variant="ghost" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+        {expanded?'Show fewer feeds':`Show all ${sources.length} feeds`}</Button>}
+      <Button variant="ghost" onClick={checked}>Manage sources <ArrowRight size={15}/></Button>
+    </div>
   </section>;
 }
 

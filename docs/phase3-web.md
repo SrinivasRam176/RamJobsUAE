@@ -96,10 +96,12 @@ The screenshots use a synthetic workspace. The production app computes its metri
 - [Mobile tracker in dark mode](screenshots/tracker-dark-390.png)
 
 
-## LinkedIn and Naukrigulf
+## External job portals and employer directory
 
-Use **Jobs → Browse LinkedIn UAE** or **Browse Naukrigulf UAE** to search each site directly. Copy a vacancy link into **Add vacancy**, then enter the title, employer, and any listing details you want to match or track. Official portal links are labeled automatically and can be filtered by source. They stay available for the same resume and application workflows as other saved vacancies.
+From **Jobs**, open LinkedIn, Naukrigulf, Bayt, Indeed, or GulfTalent to search each site directly. Copy a vacancy link into **Add vacancy**, then enter the title, employer, and any listing details you want to match or track. Official portal links are labeled automatically and can be filtered by source. They stay available for the same resume and application workflows as other saved vacancies.
 
-Automatic feed coverage requires a documented, authorized job-search endpoint. LinkedIn’s published Job Posting API is a partner integration for publishing jobs. A public job-search feed for Naukrigulf could not be verified. Portal links open directly in your browser and stay outside scheduled feed runs.
+Open **Jobs → Refresh sources → Browse the employer registry** to find a direct career page or employer site for each directory entry. A link marked **Access unconfirmed** had a blocked or unsuccessful check from the development environment. Records labeled **Verified UAE feed** are included in **Refresh all verified feeds** and the opt-in weekly snapshot. Public listing results vary over time.
+
+Automatic feed coverage requires a documented, authorized job-search endpoint. LinkedIn’s published Job Posting API is a partner integration for publishing jobs. Public job-search feeds for the other four portals have not been verified. Portal links open directly in your browser and stay outside scheduled feed runs.
 
 [LinkedIn Job Posting API](https://learn.microsoft.com/en-us/linkedin/talent/job-postings/api/overview) · [Naukrigulf UAE jobs](https://www.naukrigulf.com/jobs-in-uae)

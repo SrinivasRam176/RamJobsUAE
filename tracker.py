@@ -10,7 +10,13 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 DB = Path(os.environ.get("JOB_AGENT_DB", Path.home() / ".uae-job-agent" / "jobs.db"))
 STATUSES = ("New", "Shortlisted", "Applied", "Interview", "Offer", "Rejected", "Skipped", "Withdrawn")
 TRACKING_KEYS = {"gh_src", "gh_jid", "lever-source", "source", "ref", "gclid", "fbclid"}
-PORTAL_SOURCES = {"linkedin.com": "LinkedIn", "naukrigulf.com": "Naukrigulf"}
+PORTAL_SOURCES = {
+    "linkedin.com": "LinkedIn",
+    "naukrigulf.com": "Naukrigulf",
+    "bayt.com": "Bayt",
+    "indeed.com": "Indeed",
+    "gulftalent.com": "GulfTalent",
+}
 JOB_FIELDS = ("url", "title", "company", "location", "description", "source")
 
 

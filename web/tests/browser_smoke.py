@@ -136,6 +136,16 @@ def exercise(browser, server, screenshots):
         expect(page.get_by_role("link", name="Browse Naukrigulf UAE")).to_have_attribute(
             "href", "https://www.naukrigulf.com/jobs-in-uae",
         )
+        expect(page.get_by_role("link", name="Browse Bayt UAE")).to_have_attribute("href", "https://www.bayt.com/en/uae/jobs/")
+        expect(page.get_by_role("link", name="Browse Indeed UAE")).to_have_attribute("href", "https://ae.indeed.com/")
+        expect(page.get_by_role("link", name="Browse GulfTalent UAE")).to_have_attribute("href", "https://www.gulftalent.com/uae/jobs")
+        if width == 390:
+            page.get_by_role("button", name="Refresh sources").click()
+            page.get_by_text("Browse the employer registry", exact=True).click()
+            page.get_by_label("Search employers or sectors").fill("Emirates")
+            emirates = page.locator(".registry-list .source-row").filter(has=page.get_by_text("Emirates", exact=True))
+            expect(emirates.get_by_role("link", name="Careers")).to_have_attribute("href", "https://www.emiratesgroupcareers.com/")
+            page.get_by_role("button", name="Close dialog").click()
         page.wait_for_selector(".job-card")
         check_width(page)
         if screenshots and width == 1440:

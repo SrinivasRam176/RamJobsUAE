@@ -24,5 +24,5 @@ export type JobResults = { items: Job[]; total: number; page: number; page_size:
   filters: Record<'industry' | 'seniority' | 'source', string[]> };
 export type Draft = { url: string; title: string; company: string; subject: string; letter: string; email: string;
   result: { original: string; summary: string[]; skills: string[]; bullets: string[]; method: string; ai_outcome: string } };
-export type Employer = { employer: string; sector: string; state: string; provider?: string; board?: string };
+export type Employer = { employer: string; sector: string; state: string; provider?: string; board?: string; careers_url?: string; website_url?: string; link_check?: string };
 export type Registry = { feeds: string[]; employers: Employer[] };

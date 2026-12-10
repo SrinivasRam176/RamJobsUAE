@@ -11,7 +11,7 @@
 ## Remaining work
 
 - Verify actual personal Microsoft consent and live delivery against the owner's configured tenant and mailbox after explicit authorization. Complete a hosted Supabase persistence check with the owner's configured free project.
-- Investigate the remaining employer boards and verify public UAE feeds before enabling them.
+- Expand automated employer coverage as additional permitted UAE listing APIs are verified. The directory exposes manual career links for employers without a verified feed.
 - Extend the evidence vocabulary and test more scripts for PDF exports. Template and wording improvements must preserve exact source evidence and owner review.
 - Add browser-specific setup examples only for employer sites that grant permission. Keep human handling of CAPTCHA, consent prompts and final employer submission.
 - Add manual recruiter response status and consider an opt-in read integration as a separate permission decision. The current Microsoft flow uses delegated Mail.Send only.

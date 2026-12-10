@@ -397,3 +397,9 @@ svg { flex-shrink: 0; vertical-align: middle; }
 
 .registry-list { max-height: 245px; overflow: auto; }
 .registry-list .source-row { gap: 8px; }
+
+.registry-link .btn { min-height: 44px; }
+@media (max-width: 570px) {
+  .registry-list .source-row { flex-wrap: wrap; }
+  .registry-link { flex-basis: 100%; padding-left: 41px; padding-bottom: 5px; }
+}

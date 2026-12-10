@@ -1,0 +1,16 @@
+.git
+.venv
+**/__pycache__
+**/*.pyc
+**/.env*
+**/secrets.toml
+**/*secret*.toml
+**/*.db*
+**/*.sqlite*
+**/*.pdf
+**/*.docx
+**/*workspace*.json
+**/*tracker*.csv
+docs/screenshots
+web/node_modules
+web/dist

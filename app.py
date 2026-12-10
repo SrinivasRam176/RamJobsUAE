@@ -1,8 +1,6 @@
 """Personal, mobile-friendly Streamlit dashboard."""
 
-import csv
 import hashlib
-import io
 import logging
 import os
 
@@ -17,11 +15,8 @@ from phase2_store import StorageError
 import phase2_ui
 import tracker
 from tracker import STATUSES, canonical_url
+from tracker_export import export_csv
 
-EXPORT_FIELDS = (
-    "title", "company", "location", "url", "source", "status", "notes", "applied_at",
-    "status_updated_at", "description",
-)
 PAGE_SIZE = 15
 LOGGER = logging.getLogger(__name__)
 
@@ -157,18 +152,6 @@ def discover_tab(backend):
                     st.error(str(error))
                 else:
                     st.success("Vacancy added." if counts["added"] else "Existing vacancy refreshed.")
-
-
-def export_csv(records):
-    def safe_cell(value):
-        text = str(value or "")
-        return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) or text.startswith(("\t", "\r", "\n")) else text
-
-    output = io.StringIO()
-    writer = csv.DictWriter(output, fieldnames=EXPORT_FIELDS)
-    writer.writeheader()
-    writer.writerows({key: safe_cell(row.get(key)) for key in EXPORT_FIELDS} for row in records)
-    return output.getvalue()
 
 
 def render_job(backend, job, details, match):

@@ -1,30 +1,61 @@
-# UAE Job Agent — local MVP
+# RamJobsUAE
 
-No GitHub or paid API required. Python 3.11–3.13 recommended. Extract this ZIP first.
+A private, phone-friendly UAE job finder and application tracker. Upload a PDF or DOCX CV or paste text, fetch current employer listings, filter them, and review how your CV matches. Open the original employer listing to apply yourself and record the result in your tracker.
 
-## Windows (PowerShell)
-```
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m streamlit run app.py
-```
-## macOS / Linux
-```
-python3 -m venv .venv
+## Deploy from your phone
+
+1. Merge the Phase 1 pull request on GitHub. Keep the repository private.
+2. Sign in to [Streamlit Community Cloud](https://share.streamlit.io/) with GitHub. Authorize access to `SrinivasRam176/RamJobsUAE` when prompted. Use your phone browser’s desktop-site view if a control is hidden.
+3. Choose **Create app**, then select the repository, branch `main`, and entry point `app.py`. Pick an app subdomain and Python 3.12 in **Advanced settings**. Streamlit’s app URL will be `https://YOUR-APP.streamlit.app`.
+4. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), create or choose a project without enabling billing. Configure the consent screen, add your own account as a test user if applicable, and create a **Web application** OAuth client under **Clients**. Add `https://YOUR-APP.streamlit.app/oauth2callback` as an **Authorized redirect URI**. Copy the client ID and client secret into Streamlit’s **Advanced settings → Secrets**, using this template. Replace every example value. Generate a long random cookie secret in your password manager.
+
+   ```toml
+   [owner]
+   email = "YOUR_GOOGLE_EMAIL"
+
+   [auth]
+   redirect_uri = "https://YOUR-APP.streamlit.app/oauth2callback"
+   cookie_secret = "YOUR_LONG_RANDOM_SECRET"
+   client_id = "YOUR_GOOGLE_OAUTH_CLIENT_ID"
+   client_secret = "YOUR_GOOGLE_OAUTH_CLIENT_SECRET"
+   server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
+   ```
+
+5. Deploy, then set the app to **Private** under **Share** if your Community Cloud account supports it. Use your own Google account to sign in. The dashboard also enforces the configured owner email independently. Add the app to your home screen from Safari or Chrome.
+6. Open **CV and target role**, then choose **Find UAE jobs**. In **My tracker**, review filters, match details and employer links. Tap **Export tracker CSV** periodically to save a copy to your phone.
+
+If Google sign-in reports `redirect_uri_mismatch`, check the callback URL in both settings, including the exact subdomain and path. If it reports access denied in testing mode, add the exact Google account to the OAuth test users. Change secrets in Streamlit’s app settings and keep them out of GitHub.
+
+[Streamlit deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app) · [Streamlit Google sign-in guide](https://docs.streamlit.io/develop/tutorials/authentication/google)
+
+## Listings, filters, and match scores
+
+- Built-in sources are Careem via Greenhouse, Binance via Lever, and Accor via the SmartRecruiters company Posting API. Discoveries are public GET requests. Use **Check another public employer board** with a company’s published board slug, or save an original listing URL manually. Result counts vary by employer and availability.
+- Salary and experience filters use phrases in the employer’s description. The salary filter compares your minimum with the upper stated AED amount when the listing specifies a monthly or annual period. Yearly figures are divided by 12. Enable or disable unstated results in the filter panel. Overseas eligibility shows the original phrase when the app detects a restriction or invitation. Read the employer’s terms before applying.
+- A maximum of 55 points comes from title overlap with the target role, or your CV if the role is blank. A maximum of 45 points comes from CV overlap with the job description. Each component uses unique normalized keywords. The visible breakdown lists matched terms and other terms to review. A score measures textual overlap.
+- Canonical URLs remove common referral parameters and recognize common ATS URL variants. Refreshes preserve your notes and status. Postings with unrelated URLs can still represent the same vacancy. Tracker entries remain available when a posting closes. Use the original listing to check availability.
+- Scanned PDFs need copied text or a text-exported PDF. Upload limits are 5 MB per document and 25 pages for PDFs. CV data stays in the Streamlit session, is sent to the app server over HTTPS, and is excluded from SQLite and Actions.
+
+[Greenhouse Job Board API](https://developers.greenhouse.io/job-board.html) · [Lever Postings API](https://github.com/lever/postings-api) · [SmartRecruiters Posting API](https://developers.smartrecruiters.com/reference/posting-api)
+
+## Storage, cost, and scheduled discovery
+
+The dashboard uses SQLite at the original `~/.uae-job-agent/jobs.db` path by default. An existing local database upgrades when first opened. Community Cloud can recreate its filesystem during redeploys or restarts. Export CSV frequently. The CSV is for backup/reference and there is no bulk restore screen in Phase 1. Treat CSV downloads as private. The [Supabase preparation](docs/supabase.md) includes SQL and a future migration procedure.
+
+GitHub Actions tests run on relevant pull requests and on demand. The discovery workflow is available via **Actions → UAE job discovery → Run workflow** after merge. To enable the Monday 05:23 UTC schedule, add repository variable `ENABLE_SCHEDULED_DISCOVERY` with value `true` under **Settings → Secrets and variables → Actions → Variables**. Scheduled workflows on GitHub run from the default branch and can be delayed. Download the seven-day `uae-jobs` artifact from the run page. It contains public listings and source outcomes. Scheduled snapshots are separate from the private dashboard tracker. Use the app’s refresh button for the latest in-app view.
+
+Both workflows use read-only repository access, a five-minute job cap, one Ubuntu runner per run, and concurrency controls. Discovery is bounded to five Lever pages and 20 SmartRecruiters details. Start with scheduled discovery disabled, check your account’s included private-repository minutes and artifact allowance, and leave paid spending disabled. Community Cloud and public listing APIs can be used with zero additional spend subject to their limits. The future ceiling is INR 3,000/month and any paid service requires approval.
+
+## Local development
+
+```sh
+python -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m streamlit run app.py
+.venv/bin/python -m unittest discover -v
+RAMJOBS_LOCAL_ONLY=1 .venv/bin/streamlit run app.py --server.address 127.0.0.1
+.venv/bin/python -m discovery --output snapshots/uae-jobs.json
 ```
-Open the local URL printed by Streamlit (usually http://localhost:8501). Stop with Ctrl+C.
 
-## First test
-1. Paste your CV and target role in the sidebar (or upload PDF/DOCX/TXT).
-2. Add a real UAE vacancy manually using its original URL, title, location and description.
-3. Review the keyword overlap, open the original application and submit manually if suitable.
-4. Mark Applied only after receiving confirmation. Export your tracker if desired.
-5. For automated discovery, locate a public company board URL such as `https://boards.greenhouse.io/COMPANY` or `https://jobs.lever.co/COMPANY` and enter COMPANY as board slug. The app uses public listing APIs; not all employers have such a board or UAE vacancies. Disable UAE filter to diagnose empty results. No live board has been verified during packaging.
+Use the loopback-only mode for local development. Run the default authenticated mode for a shared or cloud dashboard. Keep CVs, databases, tracking exports, and secrets outside version control.
 
-## Scope and privacy
-This is a working-source MVP, not a production auto-apply service. It fetches public Greenhouse/Lever listings on demand, imports manually supplied jobs, deduplicates by exact URL, ranks by simple keyword overlap, and tracks manually confirmed applications. No AI CV generation, browser autofill, submission bots, scheduled runs or LinkedIn/Bayt integration yet. It does not prove application success. Scores are heuristics, not probabilities. CV text stays in session memory; job records and notes are stored in `~/.uae-job-agent/jobs.db`. Do not put confidential data in GitHub. Local hosting is intended; do not expose the dashboard publicly without authentication. No external CV transmission is implemented.
-
-## Tests
-`python -m unittest test_engine.py` (stdlib only). Tests mock public API results, not live connectivity. Dependencies must be installed for UI launch.
+[Project roadmap](docs/roadmap.md)

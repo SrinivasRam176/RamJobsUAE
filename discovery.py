@@ -5,6 +5,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from employer_registry import verified_sources
 from engine import discover, is_uae
 from tracker import canonical_url
 
@@ -21,6 +22,8 @@ def collect(sources, uae_only=True):
         try:
             listings = discover(provider, board, company)
             selected = [job for job in listings if not uae_only or is_uae(job["location"])]
+            if provider == "Workable":
+                selected = selected[:100]
             valid = []
             for job in selected:
                 try:
@@ -41,8 +44,13 @@ def collect(sources, uae_only=True):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--board", action="append", choices=list(verified_sources()),
+                        help="Select up to three verified feeds instead of the default three.")
     args = parser.parse_args()
-    listings, sources = collect(SOURCES.values())
+    if args.board and len(args.board) > 3:
+        parser.error("Select at most three verified feeds per run.")
+    selected = [verified_sources()[name] for name in args.board] if args.board else SOURCES.values()
+    listings, sources = collect(selected)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps({
         "fetched_at": datetime.now(timezone.utc).isoformat(),

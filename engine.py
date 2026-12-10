@@ -15,7 +15,7 @@ UAE = re.compile(
 PAGE_SIZE = 100
 MAX_PAGES = 5
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024
-PROVIDERS = ("Greenhouse", "Lever", "SmartRecruiters")
+PROVIDERS = ("Greenhouse", "Lever", "SmartRecruiters", "Ashby", "Workable")
 
 
 def clean(value):
@@ -68,6 +68,35 @@ def discover(provider, board, company):
         return results
     if provider == "SmartRecruiters":
         return company_postings(board, company)
+    if provider == "Ashby":
+        payload = fetch(f"https://api.ashbyhq.com/posting-api/job-board/{board}")
+        results = []
+        for row in payload["jobs"]:
+            if row.get("isListed") is False:
+                continue
+            locations = [row.get("location") or ""]
+            locations.extend(item.get("location") or "" for item in row.get("secondaryLocations") or [])
+            results.append(public_record(row["jobUrl"], row["title"], company, ", ".join(filter(None, locations)),
+                                         row.get("descriptionPlain") or row.get("descriptionHtml"), provider))
+        return results
+    if provider == "Workable":
+        payload = fetch(f"https://www.workable.com/api/accounts/{board}?details=true")
+        results = {}
+        places = {}
+        for row in payload["jobs"]:
+            locations = [
+                ", ".join(filter(None, (item.get("city"), item.get("region"), item.get("country"))))
+                for item in row.get("locations") or [] if not item.get("hidden")
+            ]
+            if not locations and not row.get("locations"):
+                locations = [", ".join(filter(None, (row.get("city"), row.get("country"))))]
+            url = row["url"]
+            places.setdefault(url, {}).update(dict.fromkeys(filter(None, locations)))
+            if url not in results:
+                results[url] = public_record(url, row["title"], company, "", row.get("description"), provider)
+        for url, job in results.items():
+            job["location"] = clean("; ".join(places[url]))
+        return list(results.values())
     raise ValueError("Unsupported public job board provider.")
 
 

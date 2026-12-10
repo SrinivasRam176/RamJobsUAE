@@ -10,7 +10,19 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 DB = Path(os.environ.get("JOB_AGENT_DB", Path.home() / ".uae-job-agent" / "jobs.db"))
 STATUSES = ("New", "Shortlisted", "Applied", "Interview", "Offer", "Rejected", "Skipped", "Withdrawn")
 TRACKING_KEYS = {"gh_src", "gh_jid", "lever-source", "source", "ref", "gclid", "fbclid"}
+PORTAL_SOURCES = {"linkedin.com": "LinkedIn", "naukrigulf.com": "Naukrigulf"}
 JOB_FIELDS = ("url", "title", "company", "location", "description", "source")
+
+
+def listing_source(url, recorded=None):
+    """Attribute manually saved links by hostname without contacting the portal."""
+    if recorded not in (None, "", "Manual"):
+        return recorded
+    host = urlsplit(url.strip()).hostname or ""
+    for domain, label in PORTAL_SOURCES.items():
+        if host == domain or host.endswith("." + domain):
+            return label
+    return recorded or "Manual"
 
 
 def canonical_url(url):

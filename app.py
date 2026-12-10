@@ -14,7 +14,7 @@ from employer_registry import employers, sector_sources, verified_sources
 from phase2_store import StorageError
 import phase2_ui
 import tracker
-from tracker import STATUSES, canonical_url
+from tracker import STATUSES, canonical_url, listing_source
 from tracker_export import export_csv
 
 PAGE_SIZE = 15
@@ -147,7 +147,7 @@ def discover_tab(backend):
                     if not title.strip():
                         raise ValueError("Enter the job title.")
                     counts = backend.save(dict(url=url.strip(), title=title.strip(), company=company.strip(),
-                                       location=location.strip(), description=description, source="Manual"))
+                                       location=location.strip(), description=description, source=listing_source(url)))
                 except ValueError as error:
                     st.error(str(error))
                 else:

@@ -274,7 +274,8 @@ def source_health(saved):
         f"{company}|{provider}": {"company": company, "provider": provider}
         for provider, _, company in verified_sources().values()
     }
-    results.update(saved)
+    for source in saved.values():
+        results[f"{source['company']}|{source['provider']}"] = source
     return list(results.values())
 
 

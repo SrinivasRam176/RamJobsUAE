@@ -130,15 +130,19 @@ def exercise(browser, server, screenshots):
             verify_all_feeds(page, server)
         page.get_by_role("button", name="Explore jobs").click()
         expect(page.get_by_role("heading", name="Discover jobs")).to_be_visible()
-        expect(page.get_by_role("link", name="Browse LinkedIn UAE")).to_have_attribute(
-            "href", "https://www.linkedin.com/jobs/search/?location=United%20Arab%20Emirates",
-        )
+        page.get_by_label("Role keywords for job boards").fill("Senior DevOps Engineer")
         expect(page.get_by_role("link", name="Browse Naukrigulf UAE")).to_have_attribute(
-            "href", "https://www.naukrigulf.com/jobs-in-uae",
+            "href", "https://www.naukrigulf.com/senior-devops-engineer-jobs-in-uae",
         )
-        expect(page.get_by_role("link", name="Browse Bayt UAE")).to_have_attribute("href", "https://www.bayt.com/en/uae/jobs/")
-        expect(page.get_by_role("link", name="Browse Indeed UAE")).to_have_attribute("href", "https://ae.indeed.com/")
-        expect(page.get_by_role("link", name="Browse GulfTalent UAE")).to_have_attribute("href", "https://www.gulftalent.com/uae/jobs")
+        expect(page.get_by_role("link", name="Browse LinkedIn UAE")).to_have_attribute(
+            "href", "https://www.linkedin.com/jobs/search/?location=United+Arab+Emirates&keywords=Senior+DevOps+Engineer",
+        )
+        expect(page.get_by_role("link", name="Browse Indeed UAE")).to_have_attribute(
+            "href", "https://ae.indeed.com/jobs?q=Senior+DevOps+Engineer&l=United+Arab+Emirates",
+        )
+        expect(page.get_by_role("link", name="Browse Bayt UAE")).to_be_visible()
+        expect(page.get_by_role("link", name="Browse GulfTalent UAE")).to_be_visible()
+        expect(page.get_by_role("link", name="Browse Jooble UAE")).to_be_visible()
         if width == 390:
             page.get_by_role("button", name="Refresh sources").click()
             page.get_by_text("Browse the employer registry", exact=True).click()

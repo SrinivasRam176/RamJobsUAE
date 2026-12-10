@@ -13,7 +13,7 @@ export type QueueItem = { key: string; id: string; job_url: string; title: strin
   recipient: string; subject: string; body: string; evidence_url: string; attachment_format: string;
   attachment_sha256: string; attachment_available: boolean; display_status: string; receipt?: string;
   sent_items_evidence?: string; graph_request_id?: string; http_status?: number };
-export type Session = { name: string; email: string; cv: string; roles: string; gemini: boolean;
+export type Session = { name: string; email: string; cv: string; roles: string; gemini: boolean; jooble: boolean;
   microsoft_configured: boolean; microsoft_connected: boolean; live_enabled: boolean };
 export type Settings = { match_threshold: number; daily_send_limit: number; daily_ai_limit: number };
 export type Source = { company: string; provider: string; selected?: number; fetched?: number; error?: string; date?: string };

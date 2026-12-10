@@ -98,10 +98,17 @@ The screenshots use a synthetic workspace. The production app computes its metri
 
 ## External job portals and employer directory
 
-From **Jobs**, open LinkedIn, Naukrigulf, Bayt, Indeed, or GulfTalent to search each site directly. Copy a vacancy link into **Add vacancy**, then enter the title, employer, and any listing details you want to match or track. Official portal links are labeled automatically and can be filtered by source. They stay available for the same resume and application workflows as other saved vacancies.
+In **Jobs**, enter role keywords and choose a UAE location. The form starts with your saved target role when available. For example, **Senior DevOps Engineer** creates the Naukrigulf search at `https://www.naukrigulf.com/senior-devops-engineer-jobs-in-uae`. LinkedIn, Indeed, Bayt, and Jooble also get role-specific links. GulfTalent, dubizzle, foundit Gulf, and Dubai Careers open their own listings pages. Copy a vacancy link into **Add vacancy**, then enter the title, employer, and any listing details you want to match or track. Official portal links are labeled automatically and can be filtered by source. They stay available for the same resume and application workflows as other saved vacancies.
 
 Open **Jobs → Refresh sources → Browse the employer registry** to find a direct career page or employer site for each directory entry. A link marked **Access unconfirmed** had a blocked or unsuccessful check from the development environment. Records labeled **Verified UAE feed** are included in **Refresh all verified feeds** and the opt-in weekly snapshot. Public listing results vary over time.
 
 Automatic feed coverage requires a documented, authorized job-search endpoint. LinkedIn’s published Job Posting API is a partner integration for publishing jobs. Public job-search feeds for the other four portals have not been verified. Portal links open directly in your browser and stay outside scheduled feed runs.
 
 [LinkedIn Job Posting API](https://learn.microsoft.com/en-us/linkedin/talent/job-postings/api/overview) · [Naukrigulf UAE jobs](https://www.naukrigulf.com/jobs-in-uae)
+
+
+### Optional Jooble import
+
+Jooble provides a documented search API and a UAE job board. Request API access from Jooble and review the terms and limits for your account. Set `JOOBLE_API_KEY` as a private Render environment variable, or as a root-level value in the web TOML secret. After redeploying, **Jobs → Import matching jobs from Jooble** requests one page using the displayed role and location. The app keeps UAE results, stores Jooble’s original vacancy links, and uses the existing matching score to rank them. CVs and dashboard account details stay in the app. A live credential is needed to verify whether your account can return UAE results. Direct board links work independently of API setup.
+
+[Jooble REST API](https://jooble.org/api/about) · [Jooble UAE](https://ae.jooble.org/)

@@ -35,6 +35,7 @@ from cv_parser import MAX_BYTES, MAX_TEXT, parse_cv
 from discovery import collect
 from employer_registry import employers, verified_sources
 from engine import explain_match, is_uae, listing_details, passes_filters
+from job_search import JOOBLE_SOURCE, JobSearchError, jooble_search
 from phase2_store import CloudTracker, SQLiteWorkspace, StorageError, SupabaseWorkspace, encode, migrate_sqlite, restore_backup, sqlite_snapshot
 from resume_studio import DEFAULT_MODEL, application_copy, evidence, render_docx, render_pdf, skill_labels, tailor
 import tracker
@@ -141,6 +142,7 @@ class Configuration:
     google_secret: str = field(default="", repr=False)
     session_secret: str = field(default="", repr=False)
     gemini_key: str = field(default="", repr=False)
+    jooble_key: str = field(default="", repr=False)
     gemini_model: str = DEFAULT_MODEL
     microsoft_id: str = ""
     microsoft_email: str = ""
@@ -176,6 +178,7 @@ class Configuration:
             google_id=text(google.get("client_id")), google_secret=text(google.get("client_secret")),
             session_secret=text(server.get("session_secret")), gemini_key=text(data.get("GEMINI_API_KEY")),
             gemini_model=text(data.get("GEMINI_MODEL")) or DEFAULT_MODEL,
+            jooble_key=(os.getenv("JOOBLE_API_KEY") or text(data.get("JOOBLE_API_KEY"))).strip(),
             microsoft_id=text(microsoft.get("client_id")), microsoft_email=text(microsoft.get("account_email")),
             live_enabled=data.get("ENABLE_LIVE_MAIL") is True, supabase=data.get("supabase", {}),
             autofill=table("permitted_autofill"),
@@ -221,6 +224,11 @@ class DiscoveryInput(BaseModel):
     board: str = Field(default="", max_length=80)
     employer: str = Field(default="", max_length=150)
     uae_only: bool = True
+
+
+class JobSearchInput(BaseModel):
+    keywords: str = Field(min_length=1, max_length=100)
+    location: str = Field(default="United Arab Emirates", max_length=30)
 
 
 class ManualJob(BaseModel):
@@ -532,7 +540,7 @@ def create_app(config=None, store=None, backend=None):
     def session_info(request: Request):
         current = viewer(request)
         return {"name": current.name, "email": current.email, "cv": current.cv, "roles": current.roles,
-                "gemini": bool(config.gemini_key), "microsoft_configured": bool(config.microsoft_id and config.microsoft_email),
+                "gemini": bool(config.gemini_key), "jooble": bool(config.jooble_key), "microsoft_configured": bool(config.microsoft_id and config.microsoft_email),
                 "microsoft_connected": current.microsoft_token.get("expires_at", 0) > time.time(),
                 "live_enabled": bool(config.live_enabled and ((store and store.durable) or config.supabase))}
 
@@ -648,6 +656,29 @@ def create_app(config=None, store=None, backend=None):
 
             data.mutate(mark)
         return {"reports": reports, **counts}
+
+    @app.post("/api/discover/jooble")
+    def search_jooble(request: Request, options: JobSearchInput):
+        viewer(request)
+        if not config.jooble_key:
+            raise ApplicationError("Add a Jooble API key to the service settings to import search results.")
+        keywords = " ".join(options.keywords.split())
+        if not keywords or "@" in keywords or "://" in keywords:
+            raise ApplicationError("Enter role keywords only.")
+        if options.location not in {
+            "United Arab Emirates", "Dubai", "Abu Dhabi", "Sharjah", "Ajman",
+            "Fujairah", "Ras Al Khaimah", "Umm Al Quwain", "Al Ain",
+        }:
+            raise ApplicationError("Choose a UAE search location.")
+        try:
+            records = jooble_search(config.jooble_key, keywords, options.location)
+        except JobSearchError as exc:
+            raise ApplicationError(str(exc)) from None
+        with workspace() as (data, jobs):
+            counts = jobs.save_many(records) if records else {"added": 0, "existing": 0}
+            if records:
+                data.mutate(lambda state: add_activity(state, "Vacancies refreshed", len(records)))
+        return {"results": len(records), "source": JOOBLE_SOURCE, **counts}
 
     @app.post("/api/job/manual", status_code=201)
     def add_job(request: Request, payload: ManualJob):

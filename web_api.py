@@ -9,7 +9,9 @@ import json
 import logging
 import os
 from pathlib import Path
+import re
 import secrets
+import stat
 import threading
 import time
 import tomllib
@@ -39,6 +41,13 @@ import tracker
 from tracker_export import export_csv
 
 LOGGER = logging.getLogger(__name__)
+CONFIG_LOGGER = logging.getLogger("uvicorn.error.ramjobs.config")
+RENDER_SETTINGS_FILE = Path("/etc/secrets/ramjobs-web.toml")
+LOCAL_ORIGIN = "http://127.0.0.1:3000"
+GOOGLE_CLIENT_ID = re.compile(r"[A-Za-z0-9_-]+\.apps\.googleusercontent\.com")
+OWNER_EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
+ORIGIN_LABEL = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
+
 ROOT = Path(__file__).resolve().parent
 SESSION_MAX_AGE = 8 * 3600
 COOKIE = "ramjobs_web_session"
@@ -48,6 +57,65 @@ RENDERERS = {
 }
 STAGES = ("Shortlisted", "CV Ready", "Approved", "Applied", "Interview", "Rejected", "Offer")
 FINAL_TRACKER = {"Applied", "Interview", "Rejected", "Offer", "Withdrawn"}
+
+
+def load_web_settings():
+    override = os.getenv("RAMJOBS_WEB_SETTINGS_FILE", "").strip()
+    path = Path(override) if override else RENDER_SETTINGS_FILE
+    source = "RAMJOBS_WEB_SETTINGS_FILE" if override else "/etc/secrets/ramjobs-web.toml"
+
+    def result(exists, readable, parsed, reason, level=logging.WARNING):
+        CONFIG_LOGGER.log(
+            level, "Web settings file (%s): exists=%s readable=%s parsed=%s (%s).",
+            source, exists, readable, parsed, reason,
+        )
+
+    try:
+        if not stat.S_ISREG(path.stat().st_mode):
+            result("yes", "no", "no", "expected a regular file")
+            return {}
+    except FileNotFoundError:
+        result("no", "no", "no", "file missing")
+        return {}
+    except (OSError, ValueError):
+        result("unknown", "no", "no", "could not inspect file")
+        return {}
+
+    try:
+        contents = path.read_bytes()
+    except OSError:
+        result("yes", "no", "no", "could not read file as the web process")
+        return {}
+    try:
+        data = tomllib.loads(contents.decode("utf-8"))
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+        result("yes", "yes", "no", "invalid UTF-8 or TOML")
+        return {}
+    result("yes", "yes", "yes", "loaded", logging.INFO)
+    return data
+
+
+def valid_web_origin(value):
+    if not isinstance(value, str) or any(char.isspace() or ord(char) < 32 for char in value):
+        return False
+    try:
+        origin = urlsplit(value)
+        return (
+            origin.scheme == "https" and bool(origin.hostname)
+            and all(ORIGIN_LABEL.fullmatch(label) for label in origin.hostname.split(".")) and origin.port != 0
+            and not origin.path and origin.username is None and origin.password is None
+            and not any(char in value for char in "?#\\") and not origin.netloc.endswith(":")
+        )
+    except ValueError:
+        return False
+
+
+def populated_text(value):
+    return (
+        isinstance(value, str) and bool(value.strip()) and value == value.strip()
+        and not value.upper().startswith(("YOUR_", "REPLACE_ME", "CHANGEME"))
+        and not any(char.isspace() or ord(char) < 32 for char in value)
+    )
 
 
 @dataclass
@@ -66,51 +134,80 @@ class WebSession:
 
 @dataclass
 class Configuration:
-    origin: str = "http://127.0.0.1:3000"
+    origin: str = LOCAL_ORIGIN
     local_only: bool = False
     owner_email: str = ""
-    google_id: str = ""
-    google_secret: str = ""
-    session_secret: str = ""
-    gemini_key: str = ""
+    google_id: str = field(default="", repr=False)
+    google_secret: str = field(default="", repr=False)
+    session_secret: str = field(default="", repr=False)
+    gemini_key: str = field(default="", repr=False)
     gemini_model: str = DEFAULT_MODEL
     microsoft_id: str = ""
     microsoft_email: str = ""
     live_enabled: bool = False
-    supabase: dict = field(default_factory=dict)
+    supabase: dict = field(default_factory=dict, repr=False)
     autofill: dict = field(default_factory=dict)
     dist: Path = ROOT / "web" / "dist"
 
     @classmethod
     def environment(cls):
-        config_path = os.getenv("RAMJOBS_WEB_SETTINGS_FILE")
-        data = {}
-        if config_path:
-            with open(config_path, "rb") as settings:
-                data = tomllib.load(settings)
-        server = data.get("web", {})
-        google = data.get("google", {})
-        microsoft = data.get("microsoft", {})
-        return cls(
-            origin=os.getenv("RAMJOBS_WEB_ORIGIN", server.get("origin", "http://127.0.0.1:3000")).rstrip("/"),
-            local_only=os.getenv("RAMJOBS_WEB_LOCAL_ONLY") == "1",
-            owner_email=server.get("owner_email", "").strip().casefold(),
-            google_id=google.get("client_id", ""), google_secret=google.get("client_secret", ""),
-            session_secret=server.get("session_secret", ""), gemini_key=data.get("GEMINI_API_KEY", ""),
-            gemini_model=data.get("GEMINI_MODEL", DEFAULT_MODEL),
-            microsoft_id=microsoft.get("client_id", ""), microsoft_email=microsoft.get("account_email", ""),
+        data = load_web_settings()
+
+        def table(name):
+            value = data.get(name, {})
+            if not isinstance(value, dict):
+                CONFIG_LOGGER.warning("Invalid web configuration table: %s.", name)
+                return {}
+            return value
+
+        def text(value):
+            return value if isinstance(value, str) else ""
+
+        server = table("web")
+        google = table("google")
+        microsoft = table("microsoft")
+        local_only = os.getenv("RAMJOBS_WEB_LOCAL_ONLY") == "1" and os.getenv("RENDER") != "true"
+        origin_override = os.getenv("RAMJOBS_WEB_ORIGIN", "")
+        origin = origin_override or text(server.get("origin"))
+        config = cls(
+            origin=origin.removesuffix("/") or (LOCAL_ORIGIN if local_only else ""),
+            local_only=local_only,
+            owner_email=text(server.get("owner_email")).strip().casefold(),
+            google_id=text(google.get("client_id")), google_secret=text(google.get("client_secret")),
+            session_secret=text(server.get("session_secret")), gemini_key=text(data.get("GEMINI_API_KEY")),
+            gemini_model=text(data.get("GEMINI_MODEL")) or DEFAULT_MODEL,
+            microsoft_id=text(microsoft.get("client_id")), microsoft_email=text(microsoft.get("account_email")),
             live_enabled=data.get("ENABLE_LIVE_MAIL") is True, supabase=data.get("supabase", {}),
-            autofill=data.get("permitted_autofill", {}),
+            autofill=table("permitted_autofill"),
         )
+        missing, invalid = config.google_configuration_issues()
+        if origin_override and "web.origin" in invalid:
+            invalid[invalid.index("web.origin")] = "RAMJOBS_WEB_ORIGIN"
+        if missing and not local_only:
+            CONFIG_LOGGER.warning("Google OAuth missing configuration fields: %s.", ", ".join(missing))
+        if invalid and not local_only:
+            CONFIG_LOGGER.warning("Google OAuth invalid configuration fields: %s.", ", ".join(invalid))
+        if not missing and not invalid:
+            CONFIG_LOGGER.info("Google OAuth local configuration validation passed.")
+        return config
+
+    def google_configuration_issues(self):
+        checks = (
+            ("web.origin", self.origin, valid_web_origin),
+            ("web.owner_email", self.owner_email,
+             lambda value: populated_text(value) and OWNER_EMAIL.fullmatch(value)),
+            ("web.session_secret", self.session_secret, lambda value: populated_text(value) and len(value) >= 32),
+            ("google.client_id", self.google_id,
+             lambda value: populated_text(value) and GOOGLE_CLIENT_ID.fullmatch(value)),
+            ("google.client_secret", self.google_secret, populated_text),
+        )
+        missing = [name for name, value, _ in checks if isinstance(value, str) and not value.strip()]
+        invalid = [name for name, value, check in checks if name not in missing and not check(value)]
+        return missing, invalid
 
     @property
     def configured(self):
-        origin = urlsplit(self.origin)
-        return bool(
-            origin.scheme == "https" and origin.hostname and not origin.path and not origin.query
-            and not origin.fragment and not origin.username and not origin.password
-            and self.owner_email and self.google_id and self.google_secret and len(self.session_secret) >= 32
-        )
+        return not any(self.google_configuration_issues())
 
 
 class ProfileInput(BaseModel):
@@ -263,6 +360,10 @@ def create_app(config=None, store=None, backend=None):
     cloud_lock = threading.Lock()
     cloud = None
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    try:
+        local_origin = urlsplit(config.origin) if config.local_only else None
+    except ValueError:
+        local_origin = None
     app.add_middleware(SessionMiddleware, secret_key=config.session_secret or secrets.token_urlsafe(48),
                        session_cookie="ramjobs_web_oauth", max_age=600, same_site="lax",
                        https_only=config.origin.startswith("https://"))
@@ -287,8 +388,8 @@ def create_app(config=None, store=None, backend=None):
         cached = getattr(request.state, "owner", None)
         if cached is not None:
             return cached
-        local = (config.local_only and urlsplit(config.origin).hostname in {"127.0.0.1", "::1", "localhost"}
-                 and request.url.netloc == urlsplit(config.origin).netloc
+        local = (local_origin and local_origin.hostname in {"127.0.0.1", "::1", "localhost"}
+                 and request.url.netloc == local_origin.netloc
                  and request.client and request.client.host in {"127.0.0.1", "::1"})
         identity = "local-test" if local else request.cookies.get(COOKIE, "")
         with sessions_lock:

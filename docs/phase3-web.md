@@ -20,7 +20,7 @@ The redesigned dashboard runs as a separate web service. Keep the existing Strea
 1. Open GitHub on your phone and review the Phase 3 branch. Leave the Streamlit deployment configured for its current entry point, `app.py`. Export a private workspace backup first.
 2. Open Render in your phone browser, authorize access to the private repository and select **New → Web Service**. Choose the Phase 3 branch for a parallel test or `main` after review and merge. Select the **Free** instance type, Docker runtime, repository root as the root directory, and `Dockerfile.web` as the Dockerfile path. Use `/healthz` for the health check. Review the displayed plan before deploying. No paid resources are required by the app.
 3. Copy the assigned HTTPS URL. In Google OAuth settings, create a separate **Web application** client or add a separate redirect to an existing client without changing the Streamlit callback. For the new service use `https://YOUR-SERVICE.onrender.com/auth/google/callback`. Add the same Google owner account as a test user if the consent screen is in testing mode.
-4. Under the web service’s **Environment → Secret Files**, add `ramjobs-web.toml`. Add the environment variable `RAMJOBS_WEB_SETTINGS_FILE=/etc/secrets/ramjobs-web.toml`. Generate a distinct random session secret of at least 32 characters in a password manager. Put root options before TOML tables. Use the same owner-scoped Supabase configuration as Streamlit if you want both surfaces to share records.
+4. Under the web service’s **Environment → Secret Files**, add `ramjobs-web.toml`. Docker loads the mounted file automatically from `/etc/secrets/ramjobs-web.toml`. Set `RAMJOBS_WEB_SETTINGS_FILE` only to override that path. An explicit path takes precedence, so clear a stale override to use the default. Generate a distinct random session secret of at least 32 characters in a password manager. Put root options before TOML tables. Use the same owner-scoped Supabase configuration as Streamlit if you want both surfaces to share records.
 
    ```toml
    ENABLE_LIVE_MAIL = false
@@ -48,6 +48,18 @@ The redesigned dashboard runs as a separate web service. Keep the existing Strea
 5. Redeploy and sign in using the Google owner account. Check **Profile & settings** for Supabase status and verify that known records appear. Run a dry run for an approved synthetic draft using the dry-run button. Use Settings to verify backups and CSV exports before treating the web service as your primary dashboard.
 6. If Streamlit uses local SQLite, export its private JSON workspace and merge it through the web app’s backup restore. If both services already point at the same Supabase owner row, use that existing data directly. For a backup restore, historical attempts and tracker records merge, while pending approvals require review in the source workspace. Existing cloud data takes precedence.
 7. On iOS Safari choose **Share → Add to Home Screen**. On Android Chrome use **Install app** or **Add to Home screen**. The installable dashboard requires a connection for private data. The service worker does not cache CVs, account data, API responses, or documents.
+
+
+### Diagnose Google sign-in on Render
+
+After saving the secret file, open **Logs** for the web service and restart the deployment if needed. Look for `Web settings file ... exists=yes readable=yes parsed=yes` and `Google OAuth local configuration validation passed`. The logs report the selected source and field names. The reader uses the Docker image’s non-root `ramjobs` user.
+
+- `exists=no` means the selected file path is missing. Create the secret file with the exact name `ramjobs-web.toml` under **Environment → Secret Files**, or fix the explicit path override.
+- `readable=no` with an existing file means the runtime user could not read the file, or the path points to a directory. Check the runtime mount and its file and parent-directory permissions.
+- `readable=yes parsed=no` means the file was read but contained invalid UTF-8 or TOML. Save corrected TOML through Render’s secret file editor.
+- `parsed=yes` with missing or invalid fields means the file contents reached the app. Check the field names in the log. Use the bare HTTPS service origin in `web.origin`, the verified Google owner email, the OAuth client ID from a Google **Web application** client, its matching secret, and a random session secret of at least 32 characters.
+
+Google must list the exact public callback `https://YOUR-SERVICE.onrender.com/auth/google/callback` under the web client’s authorized redirect URIs. Local validation verifies the shape of the settings. Google verifies the client credentials and callback registration during sign-in.
 
 ## Privacy and operating limits
 

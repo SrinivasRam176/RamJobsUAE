@@ -54,7 +54,7 @@ RamJobsUAE uses Google to identify the dashboard owner. Microsoft authorization 
 
 ## Employer registry and permitted autofill
 
-The registry in `data/employers.json` separates active verified boards from employer research candidates and blocked checks. Pick a sector and refresh up to three boards per request. GitHub’s weekly schedule still uses the original three default boards unless the workflow is changed. Set up additional sources only where the company exposes a documented public feed. Workable uses the public company widget API and imports up to 100 matching listings per board refresh. Apt Resources is listed as the recruiting source. Ashby support is available for a public board that can be verified in your deployment; the checks from this environment returned HTTP 403.
+The registry in `data/employers.json` separates active verified boards from employer research candidates and blocked checks. In the web dashboard, choose **Jobs → Refresh sources → Refresh all verified feeds**. The app works through batches of up to three and shows failures alongside successful checks. The weekly GitHub workflow checks all verified boards and publishes its results as a downloadable snapshot. Set up additional sources only where the company exposes a documented public feed. Workable uses the public company widget API and imports up to 100 matching listings per board refresh. Apt Resources is listed as the recruiting source. Ashby support is available for a public board that can be verified in your deployment; the checks from this environment returned HTTP 403.
 
 [Workable public career-page API](https://help.workable.com/hc/en-us/articles/115012771647-Using-the-Workable-API-to-create-a-careers-page)
 

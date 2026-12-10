@@ -45,11 +45,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--board", action="append", choices=list(verified_sources()),
-                        help="Select up to three verified feeds instead of the default three.")
+                        help="Select up to three feeds instead of checking every verified feed.")
     args = parser.parse_args()
     if args.board and len(args.board) > 3:
         parser.error("Select at most three verified feeds per run.")
-    selected = [verified_sources()[name] for name in args.board] if args.board else SOURCES.values()
+    verified = verified_sources()
+    selected = [verified[name] for name in dict.fromkeys(args.board)] if args.board else verified.values()
     listings, sources = collect(selected)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps({

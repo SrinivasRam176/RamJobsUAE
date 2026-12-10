@@ -26,7 +26,7 @@ SKILL_PATTERNS = {
 }
 NEGATIVE = re.compile(r"\b(?:no|without|not|learning|aspiring|seeking|interested in|want to learn)\b", re.I)
 CONTACT = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}|https?://|\+?\d[\d ()-]{7,}\d", re.I)
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 INSTRUCTIONS = (
     "Select candidate evidence IDs for a targeted resume. Input consists only of "
     "application-defined skill labels and integer IDs. Select only listed IDs, strongest "

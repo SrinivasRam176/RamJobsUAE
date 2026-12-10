@@ -3,6 +3,7 @@
 from base64 import b64encode
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+import json
 import re
 import time
 from uuid import UUID, uuid4
@@ -61,6 +62,11 @@ def document_metadata(state, job_key, extension, attachment):
     return digest
 
 
+
+def message_identity(recipient, subject, body):
+    fields = [recipient.lower(), " ".join(subject.split()).casefold(), " ".join(body.split()).casefold()]
+    return sha256(json.dumps(fields, ensure_ascii=False).encode()).hexdigest()
+
 def enqueue(store, job, *, recipient="", evidence_url="", verified=False, subject="", body="",
             extension="", attachment=b""):
     job_key = canonical_url(job["url"])
@@ -80,10 +86,13 @@ def enqueue(store, job, *, recipient="", evidence_url="", verified=False, subjec
             raise ApplicationError("Attach the resume before adding an email application.")
     else:
         public_link(job["url"])
+    message_key = message_identity(recipient, subject, body) if recipient else ""
 
     def change(state):
         if job_key in state["queue"]:
             raise ApplicationError("This vacancy already has an application in the queue or history.")
+        if message_key and any(item.get("message_key") == message_key for item in state["queue"].values()):
+            raise ApplicationError("The same recipient, subject and message already exist in the queue or history.")
         existing = state["jobs"].get(job_key)
         if already_applied(existing):
             raise ApplicationError("The tracker already records an application for this vacancy.")
@@ -91,7 +100,8 @@ def enqueue(store, job, *, recipient="", evidence_url="", verified=False, subjec
         record = {
             "id": str(uuid4()), "job_url": job["url"], "title": job["title"], "company": job["company"],
             "channel": channel, "recipient": recipient, "evidence_url": evidence_url,
-            "subject": subject.strip(), "body": body.strip(), "attachment_sha256": digest,
+            "subject": subject.strip(), "body": body.strip(), "message_key": message_key,
+            "attachment_sha256": digest,
             "attachment_format": extension, "status": "draft", "created_at": utcnow().isoformat(),
         }
         state["queue"][job_key] = record
@@ -173,6 +183,12 @@ def send_application(store, key, attachment, *, explicit_confirmation=False, liv
         current = state["queue"][key]
         if current["id"] != record["id"] or current["status"] != "approved":
             raise ApplicationError("This application was changed or already attempted.")
+        if any(
+            other_key != key and item.get("message_key") == current.get("message_key")
+            and item["status"] not in {"draft", "approved"}
+            for other_key, item in state["queue"].items()
+        ):
+            raise ApplicationError("The same email has already been attempted for another listing.")
         job = state["jobs"].get(key)
         if already_applied(job):
             raise ApplicationError("The vacancy is already recorded as applied in the tracker.")

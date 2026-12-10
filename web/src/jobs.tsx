@@ -34,7 +34,14 @@ export function Jobs({hasCv, revision, refresh, openJob, tailor, sources, notify
     <PageHeading title="Discover jobs" subtitle="Explore public vacancies from UAE employers."
       action={<div className="button-row"><Button icon={Plus} onClick={()=>setManual(true)}>Add vacancy</Button>
         <Button variant="primary" icon={RefreshCw} onClick={sources}>Refresh sources</Button></div>}/>
-    <section className="panel search-panel" aria-label="Job filters">
+    <section className="panel search-panel" aria-label="External job boards">
+      <div className="button-row">
+        <LinkButton url="https://www.linkedin.com/jobs/search/?location=United%20Arab%20Emirates">Browse LinkedIn UAE</LinkButton>
+        <LinkButton url="https://www.naukrigulf.com/jobs-in-uae">Browse Naukrigulf UAE</LinkButton>
+      </div>
+      <p className="muted caption">Copy a vacancy link from either portal and save it with Add vacancy.</p>
+    </section>
+    <section className="panel search-panel" aria-label="Job filters" style={{marginTop:12}}>
       <div className="search-box"><Search size={21}/><input value={search} onChange={e=>setSearch(e.target.value)}
         type="search" placeholder="Search roles, companies, or locations" aria-label="Search jobs"/></div>
       <div className="quick-filters">
@@ -54,7 +61,7 @@ export function Jobs({hasCv, revision, refresh, openJob, tailor, sources, notify
           <option value="">Any industry</option>{(data?.filters.industry || (filters.industry ? [filters.industry] : [])).map(v=><option key={v}>{v}</option>)}
         </Select></Field>
         <Field label="Source"><Select value={filters.source || ''} onChange={e=>update('source',e.target.value)}>
-          <option value="">Any source</option>{['Greenhouse','Lever','SmartRecruiters','Workable','Ashby','Manual'].map(v=><option key={v}>{v}</option>)}
+          <option value="">Any source</option>{['Greenhouse','Lever','SmartRecruiters','Workable','Ashby','LinkedIn','Naukrigulf','Manual'].map(v=><option key={v}>{v}</option>)}
         </Select></Field>
         <Field label="Overseas eligibility"><Select value={filters.eligibility || ''} onChange={e=>update('eligibility',e.target.value)}>
           <option value="">Any eligibility</option>{['Explicitly open','Restricted','Unstated'].map(v=><option key={v}>{v}</option>)}
@@ -94,6 +101,7 @@ export function Jobs({hasCv, revision, refresh, openJob, tailor, sources, notify
         catch(error){notify((error as Error).message,'error');}
       }}>
         <Field label="Original vacancy URL"><input name="url" required type="url" placeholder="https://"/></Field>
+        <p className="muted caption">LinkedIn and Naukrigulf links are labeled automatically.</p>
         <div className="form-grid"><Field label="Job title"><input name="title" maxLength={250} required/></Field>
           <Field label="Employer"><input name="company" maxLength={150}/></Field></div>
         <Field label="Location"><input name="location" maxLength={150}/></Field>

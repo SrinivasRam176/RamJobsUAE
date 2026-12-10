@@ -172,6 +172,22 @@ class ApiTests(unittest.TestCase):
         self.assertGreater(result["items"][0]["match"]["score"], 0)
         self.assertEqual(self.client.get("/api/dashboard").json()["stats"]["eligible"], 1)
 
+    def test_manual_portal_jobs_are_labeled_and_filterable_without_external_fetch(self):
+        urls = {
+            "LinkedIn": "https://www.linkedin.com/jobs/view/123/",
+            "Naukrigulf": "https://www.naukrigulf.com/example-job-jid-123",
+        }
+        with patch("web_api.collect") as collect:
+            for label, url in urls.items():
+                self.client.post("/api/job/manual", json={**JOB, "url": url}).raise_for_status()
+                item = self.client.get("/api/jobs", params={"source": label}).json()["items"][0]
+                self.assertEqual(item["url"], url)
+                self.assertEqual(item["source"], label)
+            collect.assert_not_called()
+        self.client.post("/api/job/manual", json={**JOB, "url": "https://linkedin.com.example.test/jobs/123"}).raise_for_status()
+        self.assertEqual(self.client.get("/api/jobs", params={"source": "LinkedIn"}).json()["total"], 1)
+        self.assertEqual(self.client.get("/api/jobs", params={"source": "Manual"}).json()["total"], 1)
+
     def test_owner_cookie_cannot_forge_local_access(self):
         other = TestClient(create_app(Configuration(), self.store), base_url=ORIGIN, client=("127.0.0.1", 51000))
         for cookie in ("local-test", "made-up-session"):

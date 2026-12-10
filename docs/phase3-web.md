@@ -94,3 +94,12 @@ The screenshots use a synthetic workspace. The production app computes its metri
 - [AI Resume Studio](screenshots/studio-1440.png)
 - [Desktop application board](screenshots/tracker-1440.png)
 - [Mobile tracker in dark mode](screenshots/tracker-dark-390.png)
+
+
+## LinkedIn and Naukrigulf
+
+Use **Jobs → Browse LinkedIn UAE** or **Browse Naukrigulf UAE** to search each site directly. Copy a vacancy link into **Add vacancy**, then enter the title, employer, and any listing details you want to match or track. Official portal links are labeled automatically and can be filtered by source. They stay available for the same resume and application workflows as other saved vacancies.
+
+Automatic feed coverage requires a documented, authorized job-search endpoint. LinkedIn’s published Job Posting API is a partner integration for publishing jobs. A public job-search feed for Naukrigulf could not be verified. Portal links open directly in your browser and stay outside scheduled feed runs.
+
+[LinkedIn Job Posting API](https://learn.microsoft.com/en-us/linkedin/talent/job-postings/api/overview) · [Naukrigulf UAE jobs](https://www.naukrigulf.com/jobs-in-uae)

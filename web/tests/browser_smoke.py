@@ -128,6 +128,12 @@ def exercise(browser, server, screenshots):
             page.screenshot(path=str(screenshots / f"overview-{width}.png"), full_page=True)
         page.get_by_role("button", name="Explore jobs").click()
         expect(page.get_by_role("heading", name="Discover jobs")).to_be_visible()
+        expect(page.get_by_role("link", name="Browse LinkedIn UAE")).to_have_attribute(
+            "href", "https://www.linkedin.com/jobs/search/?location=United%20Arab%20Emirates",
+        )
+        expect(page.get_by_role("link", name="Browse Naukrigulf UAE")).to_have_attribute(
+            "href", "https://www.naukrigulf.com/jobs-in-uae",
+        )
         page.wait_for_selector(".job-card")
         check_width(page)
         if screenshots and width == 1440:

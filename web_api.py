@@ -331,6 +331,7 @@ def shaped_jobs(records, state, session, *, description=False):
     for raw in records:
         job = dict(raw)
         key = tracker.canonical_url(job["url"])
+        job["source"] = tracker.listing_source(job["url"], job.get("source"))
         match = explain_match(session.cv, session.roles, {**job, "description": job.get("description") or ""})
         flags = ui.get("jobs", {}).get(key, {})
         queued = state["queue"].get(key)
@@ -645,7 +646,7 @@ def create_app(config=None, store=None, backend=None):
         except ValueError:
             raise ApplicationError("Provide a valid employer vacancy URL.") from None
         with workspace() as (_, jobs):
-            return jobs.save({**payload.model_dump(), "source": "Manual"})
+            return jobs.save({**payload.model_dump(), "source": tracker.listing_source(payload.url)})
 
     @app.post("/api/job/action")
     def job_action(request: Request, payload: JobAction):

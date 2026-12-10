@@ -24,7 +24,11 @@ A private, phone-friendly UAE job finder and application tracker. Upload a PDF o
 5. Deploy, then set the app to **Private** under **Share** if your Community Cloud account supports it. Use your own Google account to sign in. The dashboard also enforces the configured owner email independently. Add the app to your home screen from Safari or Chrome.
 6. Open **CV and target role**, then choose **Find UAE jobs**. In **My tracker**, review filters, match details and employer links. Tap **Export tracker CSV** periodically to save a copy to your phone.
 
-If Google sign-in reports `redirect_uri_mismatch`, check the callback URL in both settings, including the exact subdomain and path. If it reports access denied in testing mode, add the exact Google account to the OAuth test users. Change secrets in Streamlit’s app settings and keep them out of GitHub.
+### Troubleshoot Google sign-in
+
+- For this deployment, register `https://ramjobsuae.streamlit.app/oauth2callback` in Google as an **Authorized redirect URI** and use that exact URL as `redirect_uri` in Streamlit Secrets. If you chose a different app subdomain, use that subdomain in both places. Use a Google OAuth client of type **Web application** and add the owner’s Google account to **Test users** if the consent screen is in testing mode.
+- Keep `redirect_uri` and `cookie_secret` under `[auth]`. Put all three Google credentials (`client_id`, `client_secret`, and `server_metadata_url`) either directly under `[auth]` for Streamlit’s default provider, as shown above, or together in a lowercase `[auth.google]` table for the named Google provider. Put the owner’s email under `[owner]` and use a randomly generated cookie secret of at least 32 characters.
+- If clicking **Sign in with Google** returns HTTP 500 before Google opens, confirm Community Cloud deployed the latest `main` and installed `requirements.txt`. This app declares `streamlit[auth]`, Authlib, and `httpx` because the Starlette login route needs the HTTP client. Use **Manage app** to review dependency-install errors or reboot the app after the fix is deployed. Keep client secrets, cookies, and callback query strings private when sharing logs.
 
 [Streamlit deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app) · [Streamlit Google sign-in guide](https://docs.streamlit.io/develop/tutorials/authentication/google)
 

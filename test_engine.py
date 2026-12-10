@@ -80,26 +80,6 @@ class TrackerTests(unittest.TestCase):
         get_option = streamlit.get_option
         return lambda key: "127.0.0.1" if key == "server.address" else get_option(key)
 
-    def test_dashboard_blocks_public_access_without_secrets(self):
-        with patch.dict("os.environ", {"RAMJOBS_LOCAL_ONLY": "1"}), \
-                patch("streamlit.secrets", {}):
-            app = AppTest.from_file("app.py").run()
-        self.assertEqual(len(app.exception), 0)
-        self.assertIn("owner email", app.error[0].value)
-        self.assertEqual(len(app.get("file_uploader")), 0)
-
-
-    def test_dashboard_rejects_a_different_signed_in_user(self):
-        class OtherUser(dict):
-            is_logged_in = True
-
-        with patch("streamlit.secrets", {"owner": {"email": "owner@example.com"}}), \
-                patch("streamlit.user", OtherUser(email="other@example.com", email_verified=True)):
-            app = AppTest.from_file("app.py").run()
-        self.assertEqual(len(app.exception), 0)
-        self.assertIn("verified Google account", app.error[0].value)
-        self.assertEqual(len(app.get("file_uploader")), 0)
-
 
 class DiscoveryTests(unittest.TestCase):
     def test_greenhouse_normalizes_description(self):

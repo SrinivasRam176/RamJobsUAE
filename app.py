@@ -3,10 +3,12 @@
 import csv
 import hashlib
 import io
+import logging
 import os
 
 import streamlit as st
 
+from auth_config import AuthConfigurationError, check_oauth_dependencies, validate_google_settings
 from cv_parser import MAX_TEXT, parse_cv
 from discovery import SOURCES, collect
 from engine import PROVIDERS, explain_match, is_uae, listing_details, passes_filters
@@ -17,6 +19,7 @@ EXPORT_FIELDS = (
     "status_updated_at", "description",
 )
 PAGE_SIZE = 15
+LOGGER = logging.getLogger(__name__)
 
 
 def authorize():
@@ -24,16 +27,27 @@ def authorize():
             and st.get_option("server.address") in {"127.0.0.1", "::1"}):
         return
     try:
-        owner = st.secrets["owner"]["email"].strip().casefold()
-    except (FileNotFoundError, KeyError):
-        st.error("Set the owner email and Google sign-in secrets before opening the dashboard.")
+        owner, provider = validate_google_settings(st.secrets)
+    except FileNotFoundError:
+        st.error("Check that Streamlit Secrets contains valid [owner] and [auth] tables.")
         st.stop()
-    if not owner:
-        st.error("The owner email is required.")
+    except AuthConfigurationError as error:
+        st.error(str(error))
         st.stop()
-    if not st.user.is_logged_in:
+
+    if st.user.get("is_logged_in") is not True:
+        try:
+            check_oauth_dependencies()
+        except Exception:
+            LOGGER.error("Google OAuth dependency check failed. Check the installed requirements.")
+            st.error("Google sign-in is unavailable. Ask the app owner to check the deployment dependencies.")
+            st.stop()
         if st.button("Sign in with Google", type="primary"):
-            st.login()
+            try:
+                st.login(provider)
+            except Exception:
+                LOGGER.error("Google sign-in could not start. Check the deployment's OAuth configuration.")
+                st.error("Google sign-in could not start. Try again or ask the app owner to check the settings.")
         st.stop()
     email = str(st.user.get("email", "")).strip().casefold()
     if email != owner or st.user.get("email_verified") is not True:

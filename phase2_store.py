@@ -5,6 +5,7 @@ from copy import deepcopy
 import json
 import re
 import sqlite3
+from threading import Lock
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -103,6 +104,7 @@ class SupabaseWorkspace(Workspace):
             raise StorageError("Check the Supabase URL, publishable key and dedicated owner login.") from None
         self.client = client or httpx.Client(timeout=10, follow_redirects=False)
         self.token = None
+        self.auth_lock = Lock()
 
     def request(self, method, path, **kwargs):
         try:
@@ -127,16 +129,20 @@ class SupabaseWorkspace(Workspace):
             raise StorageError("Supabase authenticated a different owner or returned no session.") from None
 
     def rest(self, method, params=None, **kwargs):
-        if self.token is None:
-            self.authenticate()
+        with self.auth_lock:
+            if self.token is None:
+                self.authenticate()
+            token = self.token
         headers = {
-            "apikey": self.key, "Authorization": f"Bearer {self.token}",
+            "apikey": self.key, "Authorization": f"Bearer {token}",
             "Prefer": "return=representation",
         }
         query = None if method == "POST" else {"owner_id": f"eq.{self.owner}", **(params or {})}
         response = self.request(method, "/rest/v1/ramjobs_workspace", params=query, headers=headers, **kwargs)
         if response.status_code == 401:
-            self.token = None
+            with self.auth_lock:
+                if self.token == token:
+                    self.token = None
             raise StorageError("The Supabase session expired. Reload and try again.")
         return response
 

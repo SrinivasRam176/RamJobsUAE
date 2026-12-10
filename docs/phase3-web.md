@@ -1,0 +1,84 @@
+# RamJobsUAE web dashboard
+
+The redesigned dashboard runs as a separate web service. Keep the existing Streamlit URL in service until Google authorization, storage and your core workflows have been verified at the new URL. The redesign uses the same Python application logic and can read the same Supabase owner workspace.
+
+## Architecture and free hosting
+
+| Option | Decision |
+| --- | --- |
+| Next.js and Vercel | Evaluated for a React UI and preview deployments. The existing Python service still needs an execution environment, and splitting the app creates an extra cross-origin session boundary. A single service is simpler for this private workspace. Vercel Hobby is intended for personal, non-commercial use and has its own resource limits. |
+| React, TypeScript, Vite and Tailwind CSS | Chosen for a responsive frontend without a second server runtime in production. FastAPI serves the compiled app and the private API on the same HTTPS origin. |
+| shadcn/ui and Lucide | Evaluated the component approach. The implementation uses original Tailwind/CSS-styled controls, native accessible form and dialog elements, and Lucide icons. |
+| Recharts | Chosen for database-driven activity charts. The charts load separately from the main bundle. |
+| Render Free Web Service | A single Docker service supports the Python API, bundled frontend, required PDF font, and HTTPS. Free services may sleep, have cold starts and use ephemeral filesystems. Keep the storage on Supabase Free and confirm current resource limits in the dashboard. |
+| Existing Streamlit Community Cloud | Remains available as the fallback while the separate web deployment is tested. |
+
+[Render free service limits](https://render.com/docs/free) · [Vercel Hobby plan](https://vercel.com/docs/plans/hobby)
+
+## Phone-only setup
+
+1. Open GitHub on your phone and review the Phase 3 branch. Leave the Streamlit deployment configured for its current entry point, `app.py`. Export a private workspace backup first.
+2. Open Render in your phone browser, authorize access to the private repository and select **New → Web Service**. Choose the Phase 3 branch for a parallel test or `main` after review and merge. Select the **Free** instance type, Docker runtime, repository root as the root directory, and `Dockerfile.web` as the Dockerfile path. Use `/healthz` for the health check. Review the displayed plan before deploying. No paid resources are required by the app.
+3. Copy the assigned HTTPS URL. In Google OAuth settings, create a separate **Web application** client or add a separate redirect to an existing client without changing the Streamlit callback. For the new service use `https://YOUR-SERVICE.onrender.com/auth/google/callback`. Add the same Google owner account as a test user if the consent screen is in testing mode.
+4. Under the web service’s **Environment → Secret Files**, add `ramjobs-web.toml`. Add the environment variable `RAMJOBS_WEB_SETTINGS_FILE=/etc/secrets/ramjobs-web.toml`. Generate a distinct random session secret of at least 32 characters in a password manager. Put root options before TOML tables. Use the same owner-scoped Supabase configuration as Streamlit if you want both surfaces to share records.
+
+   ```toml
+   ENABLE_LIVE_MAIL = false
+   GEMINI_API_KEY = "optional_free_tier_key"
+   GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+   [web]
+   origin = "https://YOUR-SERVICE.onrender.com"
+   owner_email = "YOUR_VERIFIED_GOOGLE_EMAIL"
+   session_secret = "YOUR_LONG_UNIQUE_RANDOM_SECRET"
+
+   [google]
+   client_id = "YOUR_WEB_GOOGLE_CLIENT_ID"
+   client_secret = "YOUR_WEB_GOOGLE_CLIENT_SECRET"
+
+   [supabase]
+   url = "https://YOUR-PROJECT.supabase.co"
+   publishable_key = "sb_publishable_YOUR_KEY"
+   owner_id = "DEDICATED_SUPABASE_AUTH_UUID"
+   email = "DEDICATED_SUPABASE_AUTH_EMAIL"
+   password = "DEDICATED_SUPABASE_AUTH_PASSWORD"
+   ```
+
+   Remove the optional Gemini keys if you are using local evidence selection. Follow the [Phase 2 Microsoft instructions](phase2.md#connect-a-personal-microsoft-mailbox) for the optional `[microsoft]` section and device consent. The `[permitted_autofill]` section follows the same Phase 2 configuration.
+5. Redeploy and sign in using the Google owner account. Check **Profile & settings** for Supabase status and verify that known records appear. Run a dry run for an approved synthetic draft using the dry-run button. Use Settings to verify backups and CSV exports before treating the web service as your primary dashboard.
+6. If Streamlit uses local SQLite, export its private JSON workspace and merge it through the web app’s backup restore. If both services already point at the same Supabase owner row, use that existing data directly. For a backup restore, historical attempts and tracker records merge, while pending approvals require review in the source workspace. Existing cloud data takes precedence.
+7. On iOS Safari choose **Share → Add to Home Screen**. On Android Chrome use **Install app** or **Add to Home screen**. The installable dashboard requires a connection for private data. The service worker does not cache CVs, account data, API responses, or documents.
+
+## Privacy and operating limits
+
+The Python server independently validates Google’s verified email claim. The browser receives an opaque secure session cookie. Google, Microsoft and Supabase credentials stay server-side, with write requests checked against the configured origin. One server process holds short-lived session state. A free-host sleep or restart may require Google sign-in, CV upload and Microsoft authorization again. Supabase data survives those events.
+
+The dashboard computes statistics from stored vacancies, resume metadata, approvals, receipts and outcomes. A source status reflects its last recorded refresh. Matching uses the existing keyword score and separates observed CV evidence, stated eligibility, and job skills to verify. Salary filters use the published upper monthly AED amount when a period is stated. Employer marks are local initials treatments. The supported discovery paths are verified public employer ATS feeds, configurable public boards and manual vacancy links.
+
+Manual submissions require employer evidence. Graph acceptance is shown separately from recipient delivery. Live mail remains opt-in, approval-gated and protected by the same Supabase delivery reservations as Streamlit. Keep the existing application available until live Google, shared storage and any enabled provider access are verified. No service has been provisioned or upgraded as part of this implementation.
+
+## Local checks
+
+```sh
+python -m pip install -r requirements-web.txt
+npm --prefix web ci
+npm --prefix web test
+npm --prefix web run build
+python -m unittest discover -v
+python -m pip install playwright
+python -m playwright install chromium
+python web/tests/browser_smoke.py
+```
+
+The browser suite uses a temporary synthetic database at 360, 390, 768 and 1440 pixels. Use `--screenshots ./work/screenshots` to export verification screenshots. The test backend is loopback-only. Browser smoke tests exercise dry-run email only.
+
+## Screenshots
+
+The screenshots use a synthetic workspace. The production app computes its metrics from the connected database.
+
+- [Desktop overview](screenshots/overview-1440.png)
+- [Mobile overview](screenshots/overview-390.png)
+- [Discover Jobs](screenshots/jobs-1440.png)
+- [AI Resume Studio](screenshots/studio-1440.png)
+- [Desktop application board](screenshots/tracker-1440.png)
+- [Mobile tracker in dark mode](screenshots/tracker-dark-390.png)

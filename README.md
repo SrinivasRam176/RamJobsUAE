@@ -1,5 +1,7 @@
 # RamJobsUAE
 
+[Phase 3 web dashboard and phone deployment](docs/phase3-web.md)
+
 [Phase 2 phone setup and Microsoft connection](docs/phase2.md) · [Supabase storage and migration](docs/supabase.md)
 
 A private, phone-friendly UAE job finder and application tracker. Upload a PDF or DOCX CV or paste text, fetch current employer listings, filter them, and review how your CV matches. Open the original employer listing to apply yourself and record the result in your tracker.

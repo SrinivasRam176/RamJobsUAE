@@ -19,3 +19,6 @@ snapshots/
 ramjobs-workspace*.json
 resume-*.txt
 cover-letter.txt
+web/node_modules/
+web/dist/
+*.tsbuildinfo

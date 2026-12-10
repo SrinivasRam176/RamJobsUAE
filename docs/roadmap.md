@@ -1,12 +1,19 @@
 # RamJobsUAE roadmap
 
-| Milestone | Scope | Completion gate |
-| --- | --- | --- |
-| Persistent tracker | Add Supabase Auth, implement the tracker adapter and import existing tracking data. | Test two-account isolation, restore, and persistence through restarts on the free tier. |
-| CV tailoring | Highlight supported evidence from the original CV and draft role-specific changes in mobile review. | Require the owner to approve edits, keep claims traceable to the original CV, and keep export under user control. |
-| Cover letters | Draft editable letters from the reviewed CV and vacancy, with a free template path. | Verify facts and review the final text before sharing. Obtain separate approval before using a paid provider or sharing CV data externally. |
-| Permitted autofill | Build owner-triggered autofill for sites that allow it, with an editable field preview and manual fallback for mobile browsers. | Stop at CAPTCHA, restrictions, or consent prompts and let the owner proceed manually. |
-| Application submission | Add per-application review for the employer, recipient, answers, and attachments. Use an explicitly permitted submission mechanism. | Require affirmative owner approval before each real submission. Record a receipt or confirmation and distinguish pending, failed, and confirmed attempts. |
-| Recruiter responses | Start with manual status updates, then consider an opt-in email integration with minimal access and revocation. | Verify messages against original records and require review for ambiguous matches. |
+## Implemented in Phase 2
 
-Keep Phase 1 at zero additional monthly cost. Plan any future spending within INR 3,000 per month and obtain approval before activating paid services.
+- Owner-scoped Supabase persistence, SQLite migration, private backups and versioned merge restore.
+- Consent-based Gemini evidence selection, local fallback, original and tailored views, single-column PDF and DOCX, and editable employer-specific cover letters and email drafts.
+- Approval queue, manual employer application receipts, dry runs, and a Microsoft Graph adapter with single-attempt reservations.
+- Owner-configured bookmarklet autofill for permitted text fields on an exact employer page.
+- UAE employer research registry with a separately verified live feed subset.
+
+## Remaining work
+
+- Verify actual personal Microsoft consent and live delivery against the owner's configured tenant and mailbox after explicit authorization. Complete a hosted Supabase persistence check with the owner's configured free project.
+- Investigate the remaining employer boards and verify public UAE feeds before enabling them.
+- Extend the evidence vocabulary and test more scripts for PDF exports. Template and wording improvements must preserve exact source evidence and owner review.
+- Add browser-specific setup examples only for employer sites that grant permission. Keep human handling of CAPTCHA, consent prompts and final employer submission.
+- Add manual recruiter response status and consider an opt-in read integration as a separate permission decision. The current Microsoft flow uses delegated Mail.Send only.
+
+Keep additional monthly spend at zero. Any future paid service requires approval and must fit within INR 3,000 per month.

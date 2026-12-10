@@ -65,6 +65,7 @@ class TrackerTests(unittest.TestCase):
             next(button for button in app.button if button.label == "Find UAE jobs").click().run()
             self.assertEqual(len(app.exception), 0)
             self.assertEqual(len(engine.jobs()), 1)
+            next(widget for widget in app.radio if widget.label == "Navigate").set_value("My tracker").run()
             next(widget for widget in app.selectbox if widget.label == "Application status"
                  and "Applied" in widget.options and "Any" not in widget.options).set_value("Applied")
             next(area for area in app.text_area if area.label == "Private notes").set_value("Confirmed")

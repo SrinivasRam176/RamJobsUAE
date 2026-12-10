@@ -12,7 +12,11 @@ from auth_config import AuthConfigurationError, check_oauth_dependencies, valida
 from cv_parser import MAX_TEXT, parse_cv
 from discovery import SOURCES, collect
 from engine import PROVIDERS, explain_match, is_uae, listing_details, passes_filters
-from tracker import STATUSES, canonical_url, jobs, save, save_many, update
+from employer_registry import employers, sector_sources, verified_sources
+from phase2_store import StorageError
+import phase2_ui
+import tracker
+from tracker import STATUSES, canonical_url
 
 EXPORT_FIELDS = (
     "title", "company", "location", "url", "source", "status", "notes", "applied_at",
@@ -66,7 +70,7 @@ def profile():
         roles = st.text_input("Target role for matching", max_chars=200)
         uploaded = st.file_uploader("Upload CV", type=["pdf", "docx", "txt"])
         pasted = st.text_area("Or paste your CV text", max_chars=MAX_TEXT)
-        st.caption("CV content stays in your session and is used only to calculate keyword matches.")
+        st.caption("Your master CV stays in your session. Review selected excerpts before adding an application draft.")
         if uploaded is None:
             st.session_state.pop("parsed_cv", None)
             return pasted, roles
@@ -88,11 +92,11 @@ def profile():
         return pasted or extracted, roles
 
 
-def import_sources(sources, uae_only=True):
+def import_sources(backend, sources, uae_only=True):
     with st.spinner("Checking public employer feeds…"):
         records, reports = collect(sources, uae_only)
         if records:
-            counts = save_many(records)
+            counts = backend.save_many(records)
             st.success(f"{counts['added']} added · {counts['existing']} refreshed")
         elif all("error" not in report for report in reports):
             st.info("These feeds returned no matching listings.")
@@ -106,10 +110,27 @@ def import_sources(sources, uae_only=True):
                     st.caption(f"Skipped {report['invalid_urls']} listings with invalid URLs.")
 
 
-def discover_tab():
-    choices = st.multiselect("UAE employer feeds", list(SOURCES), default=list(SOURCES))
+def discover_tab(backend):
+    registry = employers()
+    sectors = sorted({row["sector"] for row in registry})
+    sector = st.selectbox("Employer sector", ["All sectors", *sectors])
+    sources = verified_sources() if sector == "All sectors" else sector_sources(sector)
+    defaults = [key for key in SOURCES if key in sources]
+    choices = st.multiselect("UAE employer feeds", list(sources), default=defaults, max_selections=3)
+    st.caption(f"{len(registry)} employers in the investigation registry · {len(sources)} verified feeds in this view")
     if st.button("Find UAE jobs", type="primary", disabled=not choices):
-        import_sources([SOURCES[name] for name in choices])
+        import_sources(backend, [sources[name] for name in choices])
+    with st.expander("Employer investigation registry"):
+        labels = {
+            "validated": "UAE feed verified",
+            "no_uae_verified": "Checked · UAE feed unverified",
+            "blocked": "Access denied during check",
+            "research": "Awaiting feed research",
+        }
+        st.text("\n".join(
+            f"{row['employer']} · {labels[row['state']]}"
+            for row in registry if sector == "All sectors" or row["sector"] == sector
+        ))
     with st.expander("Check another public employer board"):
         with st.form("custom_board"):
             provider = st.selectbox("Provider", PROVIDERS)
@@ -117,7 +138,7 @@ def discover_tab():
             company = st.text_input("Employer name", max_chars=150)
             uae_only = st.checkbox("Import UAE listings only", True)
             if st.form_submit_button("Check board"):
-                import_sources([(provider, board, company.strip() or board.strip())], uae_only)
+                import_sources(backend, [(provider, board, company.strip() or board.strip())], uae_only)
     with st.expander("Add a vacancy manually"):
         with st.form("manual_job", clear_on_submit=True):
             url = st.text_input("Original vacancy URL", max_chars=2000)
@@ -130,7 +151,7 @@ def discover_tab():
                     canonical_url(url)
                     if not title.strip():
                         raise ValueError("Enter the job title.")
-                    counts = save(dict(url=url.strip(), title=title.strip(), company=company.strip(),
+                    counts = backend.save(dict(url=url.strip(), title=title.strip(), company=company.strip(),
                                        location=location.strip(), description=description, source="Manual"))
                 except ValueError as error:
                     st.error(str(error))
@@ -150,7 +171,7 @@ def export_csv(records):
     return output.getvalue()
 
 
-def render_job(job, details, match):
+def render_job(backend, job, details, match):
     status = job["status"] or "New"
     headline = f"{job['title']} · {job['company'] or 'Employer unstated'} · {status}"
     if match is not None:
@@ -188,12 +209,11 @@ def render_job(job, details, match):
                                        index=STATUSES.index(status) if status in STATUSES else 0)
             notes = st.text_area("Private notes", value=job["notes"] or "", max_chars=4000)
             if st.form_submit_button("Save tracking"):
-                update(job["url"], next_status, notes)
+                backend.update(job["url"], next_status, notes)
                 st.rerun()
 
 
-def tracker_tab(cv, roles):
-    records = jobs()
+def tracker_tab(backend, records, cv, roles):
     if not records:
         st.info("Find UAE jobs or add a vacancy to start your tracker.")
         return
@@ -227,15 +247,38 @@ def tracker_tab(cv, roles):
     pages = (len(filtered) + PAGE_SIZE - 1) // PAGE_SIZE
     page = st.selectbox("Results page", range(1, pages + 1)) if pages > 1 else 1
     for job, details, result in filtered[(page - 1) * PAGE_SIZE:page * PAGE_SIZE]:
-        render_job(job, details, result)
+        render_job(backend, job, details, result)
 
 
 st.set_page_config(page_title="RamJobsUAE", page_icon="🇦🇪", layout="centered")
 st.title("RamJobsUAE")
 authorize()
 cv_text, target_role = profile()
-discover_tab_view, tracker_tab_view = st.tabs(["Discover jobs", "My tracker"])
-with discover_tab_view:
-    discover_tab()
-with tracker_tab_view:
-    tracker_tab(cv_text, target_role)
+sections = (
+    "Discover Jobs", "My tracker", "AI Resume Studio", "Application Queue",
+    "Sent Applications", "Analytics", "Settings",
+)
+page = st.radio("Navigate", sections, horizontal=True)
+try:
+    workspace, backend = phase2_ui.open_workspace()
+    backend = backend or tracker
+    if page == "Discover Jobs":
+        discover_tab(backend)
+    else:
+        records = backend.jobs()
+        if page == "My tracker":
+            tracker_tab(backend, records, cv_text, target_role)
+        else:
+            _, state = workspace.read()
+            if page == "AI Resume Studio":
+                phase2_ui.studio(workspace, state, records, cv_text, target_role)
+            elif page == "Application Queue":
+                phase2_ui.application_queue(workspace, state, records)
+            elif page == "Sent Applications":
+                phase2_ui.history(workspace, state)
+            elif page == "Analytics":
+                phase2_ui.analytics(state, records)
+            elif page == "Settings":
+                phase2_ui.settings(workspace, state)
+except StorageError as error:
+    st.error(str(error))

@@ -16,3 +16,6 @@ applications.csv
 *.key
 client_secret*.json
 snapshots/
+ramjobs-workspace*.json
+resume-*.txt
+cover-letter.txt

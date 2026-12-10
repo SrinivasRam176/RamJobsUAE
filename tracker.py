@@ -115,3 +115,23 @@ def update(url, status, notes):
                 applied_at = CASE WHEN ? = 'Applied' THEN COALESCE(applied_at, ?) ELSE applied_at END
             WHERE url = ?
         """, (status, notes, now, status, now, url))
+
+
+def restore_missing(records):
+    """Restore legacy tracker rows without overwriting local user edits."""
+    with connection() as conn:
+        for record in records:
+            canonical = canonical_url(record["url"])
+            if conn.execute("SELECT 1 FROM jobs WHERE canonical = ?", (canonical,)).fetchone():
+                continue
+            data = {field: record.get(field) for field in JOB_FIELDS}
+            status = record.get("status")
+            data.update(canonical=canonical, status=status if status in STATUSES else "New",
+                        notes=record.get("notes", ""), applied_at=record.get("applied_at"),
+                        status_updated_at=record.get("status_updated_at"))
+            conn.execute("""
+                INSERT INTO jobs(url, title, company, location, description, source, canonical,
+                                status, notes, applied_at, status_updated_at)
+                VALUES (:url, :title, :company, :location, :description, :source, :canonical,
+                        :status, :notes, :applied_at, :status_updated_at)
+            """, data)
